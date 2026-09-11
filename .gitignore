@@ -1,0 +1,18 @@
+# PlatformIO
+.pio/
+.vscode/
+# Python
+__pycache__/
+*.pyc
+.venv/
+# ROS 2
+build/
+install/
+log/
+# Jeux de données et enregistrements : volumineux, hors dépôt
+datasets/**
+!datasets/README.md
+*.bag
+*.mcap
+# Sorties de CAO et d'impression
+*.gcode
