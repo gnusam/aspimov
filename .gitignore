@@ -16,3 +16,5 @@ datasets/**
 *.mcap
 # Sorties de CAO et d'impression
 *.gcode
+*.blend
+*.blend1

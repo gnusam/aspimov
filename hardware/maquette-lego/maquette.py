@@ -1,0 +1,687 @@
+"""Maquette LEGO v0 de la plateforme aspimov, generee dans Blender.
+
+Le script est la source ; le fichier .blend et les rendus s'en deduisent.
+
+    blender --background --python hardware/maquette-lego/maquette.py
+    blender --background --python hardware/maquette-lego/maquette.py -- --bras 45
+
+Unites : 1 unite Blender = 1 mm. Repere : X vers l'avant, Y vers la gauche,
+Z vers le haut, origine au sol a l'aplomb du centre du chassis.
+
+Tout ce qui est structure se positionne en tenons (8 mm) et en hauteurs
+LEGO, pour que chaque cote se lise, se note et se reproduise sur la vraie
+maquette. Code couleur :
+
+    gris      ossature LEGO (geometrie seulement, aucun effort)
+    orange    pieces imprimees, PETG (tout ce qui porte un effort)
+    sombre    composants reels, cotes a relever sur les pieces
+    bleu      volumes reserves (bac, brosse)
+"""
+
+import math
+import os
+import sys
+
+import bmesh
+import bpy
+from mathutils import Vector
+
+# ---------------------------------------------------------------------------
+# Grille LEGO
+# ---------------------------------------------------------------------------
+
+T = 8.0      # pas des tenons
+PL = 3.2     # hauteur d'une plaque
+BR = 9.6     # hauteur d'une brique
+POUTRE_H = 8.0
+POUTRE_E = 7.2
+TENON_D = 4.8
+TENON_H = 1.7
+
+
+def t(n):
+    """n tenons en mm."""
+    return n * T
+
+
+# ---------------------------------------------------------------------------
+# Parametres. Tout ce que la maquette doit faire varier est ici.
+# ---------------------------------------------------------------------------
+
+P = {
+    # Ossature, en tenons. Le chassis fait 40 x 32 tenons hors modules
+    # imprimes avant et arriere.
+    "demi_largeur": 16,            # Y = +-16 tenons = +-128 mm
+    "pont_avant": (5, 18),         # X de 40 a 144 mm
+    "pont_arriere": (-15, -5),     # X de -120 a -40 mm
+    "epine_demi_largeur": 7,       # epine centrale, |Y| <= 56 mm
+    "garde_nominale": 30.0,        # dessous de l'ossature au sol, bras a l'angle nominal
+    "pont_haut_briques": 5,        # hauteur des colonnes du pont superieur
+    "pont_haut": (-20, 6),         # X du pont superieur, en tenons
+
+    # Roues motrices et bras tires (D6, D7)
+    "roue_d": 80.0,                # 80 retenu, 100 en alternative
+    "roue_l": 26.0,
+    "bras_entraxe": 64.0,          # entraxe d'un bras a 9 trous
+    "bras_angle": 30.0,            # degres sous l'horizontale, 10 = bas, 50 = haut
+    "bras_angle_nominal": 30.0,
+    "pivot": (7, 72.0),            # pivot : X en tenons, Z en mm au nominal
+    "moteur_d": 37.0,              # motoreducteur type JGB37-520 avec codeur
+    "moteur_l": 70.0,              # corps, arbre non compris
+
+    # Appuis passifs (question 1 et 2 de PROTOTYPAGE.md)
+    "appui_av_d": 25.0,            # billes porteuses
+    "appui_av_pos": (128.0, 105.0),
+    "appui_ar_d": 50.0,            # roulettes folles, gros diametre
+    "appui_ar_pos": (-148.0, 100.0),
+
+    # Modules imprimes
+    "tablier_fin": (176.0, 50.0),  # X, Z du bord avant du tablier
+    "rampe_fin": (-176.0, 62.0),   # X, Z du bord arriere de la rampe
+
+    # Batterie 6S4P, cellules couchees selon X : 6 de large, 2 couches, 2 de long
+    "cellule_d": 18.5,
+    "cellule_l": 65.0,
+    "pack": (6, 2, 2),
+
+    # Lidar Neato XV : cotes approximatives, A RELEVER sur la piece
+    "lidar_x": -70.0,
+    "lidar_socle": (100.0, 76.0, 20.0),
+    "lidar_tourelle_d": 70.0,
+    "lidar_tourelle_h": 30.0,
+    "lidar_plan": 15.0,            # hauteur du plan de balayage dans la tourelle
+
+    # Perception avant
+    "camera_mat_briques": 6,
+    "camera_inclinaison": 15.0,
+    "tof_inclinaison": 35.0,
+
+    # Masse cible utilisee dans les calculs de D7
+    "masse_cible": 5000.0,
+}
+
+
+def lire_arguments():
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    for i, a in enumerate(argv):
+        if a == "--bras":
+            P["bras_angle"] = float(argv[i + 1])
+        if a == "--roue":
+            P["roue_d"] = float(argv[i + 1])
+
+
+# ---------------------------------------------------------------------------
+# Scene
+# ---------------------------------------------------------------------------
+
+def vider_scene():
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o, do_unlink=True)
+    for c in list(bpy.data.collections):
+        bpy.data.collections.remove(c)
+    for blocs in (bpy.data.meshes, bpy.data.materials, bpy.data.curves, bpy.data.cameras, bpy.data.lights):
+        for b in list(blocs):
+            blocs.remove(b)
+    s = bpy.context.scene
+    s.unit_settings.system = "METRIC"
+    s.unit_settings.scale_length = 0.001
+    s.unit_settings.length_unit = "MILLIMETERS"
+
+
+COLL = {}
+
+
+def collection(nom):
+    if nom not in COLL:
+        c = bpy.data.collections.new(nom)
+        bpy.context.scene.collection.children.link(c)
+        COLL[nom] = c
+    return COLL[nom]
+
+
+MAT = {}
+
+
+def materiau(nom, rgba):
+    if nom in MAT:
+        return MAT[nom]
+    m = bpy.data.materials.new(nom)
+    m.diffuse_color = rgba
+    try:
+        bsdf = m.node_tree.nodes.get("Principled BSDF")
+        bsdf.inputs["Base Color"].default_value = rgba
+        bsdf.inputs["Alpha"].default_value = rgba[3]
+    except Exception:
+        pass
+    if rgba[3] < 1.0:
+        try:
+            m.surface_render_method = "BLENDED"
+        except Exception:
+            pass
+    MAT[nom] = m
+    return m
+
+
+def couleurs():
+    materiau("LEGO gris", (0.63, 0.65, 0.67, 1.0))
+    materiau("LEGO gris fonce", (0.35, 0.37, 0.40, 1.0))
+    materiau("LEGO trou", (0.08, 0.08, 0.09, 1.0))
+    materiau("Imprime PETG", (0.95, 0.45, 0.08, 1.0))
+    materiau("Composant", (0.13, 0.14, 0.16, 1.0))
+    materiau("Pneu TPU", (0.05, 0.05, 0.05, 1.0))
+    materiau("Moteur", (0.72, 0.72, 0.75, 1.0))
+    materiau("Batterie", (0.10, 0.45, 0.25, 1.0))
+    materiau("Carte", (0.05, 0.30, 0.15, 1.0))
+    materiau("Capteur", (0.60, 0.10, 0.45, 1.0))
+    materiau("Reserve", (0.20, 0.45, 0.95, 0.25))
+    materiau("Plan lidar", (0.95, 0.15, 0.15, 0.07))
+    materiau("Sol", (0.88, 0.87, 0.84, 1.0))
+    materiau("Centre de gravite", (0.90, 0.05, 0.05, 1.0))
+    materiau("Etiquette", (0.02, 0.02, 0.02, 1.0))
+
+
+# ---------------------------------------------------------------------------
+# Primitives. Tout est construit par bmesh, sans bpy.ops, pour rester rapide.
+# ---------------------------------------------------------------------------
+
+OBJETS = []   # (objet, masse en g, collection)
+
+
+def objet(nom, bm, mat, coll, masse=0.0, loc=(0, 0, 0), rot=(0, 0, 0)):
+    me = bpy.data.meshes.new(nom)
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(MAT[mat])
+    o = bpy.data.objects.new(nom, me)
+    o.location = loc
+    o.rotation_euler = rot
+    collection(coll).objects.link(o)
+    OBJETS.append((o, masse, coll))
+    return o
+
+
+def bm_boite(sx, sy, sz, centre=(0, 0, 0), bm=None):
+    bm = bm or bmesh.new()
+    r = bmesh.ops.create_cube(bm, size=1.0)
+    for v in r["verts"]:
+        v.co = Vector((v.co.x * sx + centre[0], v.co.y * sy + centre[1], v.co.z * sz + centre[2]))
+    return bm
+
+
+def bm_cylindre(r, h, centre=(0, 0, 0), axe="Z", segments=32, bm=None):
+    """Cylindre de rayon r, hauteur h, centre donne, axe X, Y ou Z."""
+    bm = bm or bmesh.new()
+    res = bmesh.ops.create_cone(bm, cap_ends=True, segments=segments, radius1=r, radius2=r, depth=h)
+    for v in res["verts"]:
+        x, y, z = v.co
+        if axe == "X":
+            x, y, z = z, y, x
+        elif axe == "Y":
+            x, y, z = x, z, y
+        v.co = Vector((x + centre[0], y + centre[1], z + centre[2]))
+    return bm
+
+
+def bm_prisme_y(profil_xz, y0, y1, bm=None):
+    """Profil (X, Z) extrude selon Y."""
+    bm = bm or bmesh.new()
+    bas = [bm.verts.new((x, y0, z)) for x, z in profil_xz]
+    haut = [bm.verts.new((x, y1, z)) for x, z in profil_xz]
+    bm.faces.new(bas[::-1])
+    bm.faces.new(haut)
+    n = len(profil_xz)
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((bas[i], bas[j], haut[j], haut[i]))
+    return bm
+
+
+def boite(nom, taille, centre, mat, coll, masse=0.0):
+    return objet(nom, bm_boite(*taille, centre=centre), mat, coll, masse)
+
+
+def cylindre(nom, r, h, centre, axe, mat, coll, masse=0.0, segments=32):
+    return objet(nom, bm_cylindre(r, h, centre, axe, segments), mat, coll, masse)
+
+
+def etiquette(texte, pos, coll="Etiquettes", taille=7.0):
+    cu = bpy.data.curves.new(texte, type="FONT")
+    cu.body = texte
+    cu.size = taille
+    cu.align_x = "CENTER"
+    o = bpy.data.objects.new("Etiquette " + texte, cu)
+    o.location = pos
+    o.data.materials.append(MAT["Etiquette"])
+    collection(coll).objects.link(o)
+    return o
+
+
+# ---------------------------------------------------------------------------
+# Ossature LEGO
+# ---------------------------------------------------------------------------
+
+NOMENCLATURE = {}
+
+
+def compter(piece, n=1):
+    NOMENCLATURE[piece] = NOMENCLATURE.get(piece, 0) + n
+
+
+POUTRES_STD = (15, 13, 12, 11, 9, 7, 5, 3, 2)
+LARGEURS_PLAQUE = (6, 4, 2, 1)
+LONGUEURS_PLAQUE = (16, 14, 12, 10, 8, 6, 4, 3, 2, 1)
+
+
+def decouper(n, tailles):
+    """Decoupe n en tailles standard, en evitant de laisser un reste de 1
+    quand une autre taille le permet."""
+    out = []
+    while n > 0:
+        choix = [s for s in tailles if s <= n and (n - s != 1 or s == 1)] or [s for s in tailles if s <= n]
+        out.append(choix[0])
+        n -= choix[0]
+    return out
+
+
+def poutre(nom, x0, y0, z0, n, axe, masse_trou=0.9):
+    """Poutre Technic de n trous. (x0, y0) est le centre du premier trou,
+    z0 le dessous de la poutre. axe = 'X' ou 'Y' : direction de la poutre."""
+    bm = bmesh.new()
+    zc = z0 + POUTRE_H / 2
+    if axe == "X":
+        bm_boite(t(n), POUTRE_E, POUTRE_H, (x0 + t(n - 1) / 2, y0, zc), bm)
+    else:
+        bm_boite(POUTRE_E, t(n), POUTRE_H, (x0, y0 + t(n - 1) / 2, zc), bm)
+    objet(nom, bm, "LEGO gris fonce", "Chassis LEGO", n * masse_trou)
+    # Trous : disques sombres affleurants sur les deux faces
+    trous = bmesh.new()
+    for i in range(n):
+        if axe == "X":
+            bm_cylindre(2.4, POUTRE_E + 0.2, (x0 + t(i), y0, zc), "Y", 12, trous)
+        else:
+            bm_cylindre(2.4, POUTRE_E + 0.2, (x0, y0 + t(i), zc), "X", 12, trous)
+    objet(nom + " trous", trous, "LEGO trou", "Chassis LEGO")
+    compter(f"poutre Technic {n} trous")
+
+
+def poutres_ligne(nom, x0, y0, z0, n, axe):
+    pos = 0
+    for k, s in enumerate(decouper(n, POUTRES_STD)):
+        if axe == "X":
+            poutre(f"{nom} {k}", x0 + t(pos), y0, z0, s, axe)
+        else:
+            poutre(f"{nom} {k}", x0, y0 + t(pos), z0, s, axe)
+        pos += s
+
+
+def pont_plaques(nom, tx0, tx1, ty0, ty1, z0, trous=()):
+    """Couvre le rectangle [tx0, tx1] x [ty0, ty1] (en tenons) de plaques
+    standard, avec tenons. z0 = dessous des plaques. trous = rectangles en
+    tenons laisses libres (passage d'un appui, par exemple)."""
+    bm = bmesh.new()
+    tenons = bmesh.new()
+    n_plaques = 0
+    x = tx0
+    for w in decouper(tx1 - tx0, LARGEURS_PLAQUE):
+        y = ty0
+        for l in decouper(ty1 - ty0, LONGUEURS_PLAQUE):
+            libre = [(i, j) for i in range(x, x + w) for j in range(y, y + l)
+                     if not any(a <= i < b and c <= j < d for a, b, c, d in trous)]
+            if len(libre) == w * l:
+                bm_boite(t(w) - 0.2, t(l) - 0.2, PL, (t(x + w / 2), t(y + l / 2), z0 + PL / 2), bm)
+                compter(f"plaque {min(w, l)}x{max(w, l)}")
+                n_plaques += w * l
+            else:
+                for i, j in libre:
+                    bm_boite(t(1) - 0.2, t(1) - 0.2, PL, (t(i + 0.5), t(j + 0.5), z0 + PL / 2), bm)
+                    compter("plaque 1x1")
+                    n_plaques += 1
+            for i, j in libre:
+                bm_cylindre(TENON_D / 2, TENON_H, (t(i + 0.5), t(j + 0.5), z0 + PL + TENON_H / 2), "Z", 10, tenons)
+            y += l
+        x += w
+    objet(nom, bm, "LEGO gris", "Chassis LEGO", n_plaques * 0.35)
+    objet(nom + " tenons", tenons, "LEGO gris", "Chassis LEGO")
+
+
+def colonne(nom, tx, ty, z0, n_briques):
+    """Colonne de briques 2x2 centree sur (tx, ty) en tenons."""
+    h = n_briques * BR
+    boite(nom, (t(2) - 0.2, t(2) - 0.2, h), (t(tx), t(ty), z0 + h / 2), "LEGO gris", "Chassis LEGO", n_briques * 4.5)
+    compter("brique 2x2", n_briques)
+
+
+# ---------------------------------------------------------------------------
+# Construction
+# ---------------------------------------------------------------------------
+
+def construire():
+    dl = P["demi_largeur"]
+    ep = P["epine_demi_largeur"]
+    fa0, fa1 = P["pont_avant"]
+    ar0, ar1 = P["pont_arriere"]
+
+    # Hauteur de caisse : les bras fixent la garde. Au nominal, dessous de
+    # l'ossature a garde_nominale ; ailleurs, elle suit l'angle des bras.
+    L = P["bras_entraxe"]
+    r = P["roue_d"] / 2
+    piv_x = t(P["pivot"][0])
+    piv_dz_nom = P["pivot"][1] - P["garde_nominale"]          # pivot au-dessus du dessous d'ossature
+    a = math.radians(P["bras_angle"])
+    # la roue touche le sol : z_axe = r ; pivot = axe + L sin a
+    piv_z = r + L * math.sin(a)
+    z0 = piv_z - piv_dz_nom                                   # dessous de l'ossature
+    roue_x = piv_x - L * math.cos(a)
+
+    z_poutre = z0
+    z_pont = z0 + POUTRE_H
+    z_pont_dessus = z_pont + PL
+    z_haut = z_pont_dessus + P["pont_haut_briques"] * BR
+    z_haut_dessus = z_haut + PL
+
+    H = {"z0": z0, "z_haut": z_haut, "z_pont_dessus": z_pont_dessus, "z_haut_dessus": z_haut_dessus,
+         "roue_x": roue_x, "piv_z": piv_z}
+
+    # --- Ossature basse : cadres de poutres sous chaque pont -------------
+    yb = t(dl) - T / 2          # axe des poutres de bord
+    for nom, (a0, a1) in (("avant", (fa0, fa1)), ("arriere", (ar0, ar1))):
+        poutres_ligne(f"Poutre {nom} gauche", t(a0) + T / 2, yb, z_poutre, a1 - a0, "X")
+        poutres_ligne(f"Poutre {nom} droite", t(a0) + T / 2, -yb, z_poutre, a1 - a0, "X")
+        for xb in (t(a0) + T / 2, t(a1) - T / 2):
+            poutres_ligne(f"Traverse {nom} {int(xb)}", xb, -yb + T, z_poutre, 2 * dl - 2, "Y")
+    # Epine : deux poutres qui relient les ponts par-dessus les baies moteur
+    ye = t(ep) - T / 2
+    for s in (1, -1):
+        poutres_ligne(f"Epine {'gauche' if s > 0 else 'droite'}", t(ar1) + T * 1.5, s * ye, z_poutre,
+                      fa0 - ar1 - 2, "X")
+
+    # --- Ponts de plaques ---------------------------------------------------
+    pont_plaques("Pont avant", fa0, fa1, -dl, dl, z_pont)
+    pont_plaques("Pont arriere", ar0, ar1, -dl, dl, z_pont)
+    pont_plaques("Epine", ar1, fa0, -ep, ep, z_pont)
+
+    # --- Pont superieur sur colonnes ---------------------------------------
+    h0, h1 = P["pont_haut"]
+    nb = P["pont_haut_briques"]
+    for tx, ty in ((-14.5, 14.5), (-14.5, -14.5), (-6.5, 14.5), (-6.5, -14.5), (5.5, 8.5), (5.5, -8.5)):
+        colonne(f"Colonne {tx} {ty}", tx, ty, z_pont_dessus, nb)
+    pont_plaques("Pont superieur", h0, h1, -dl, dl, z_haut)
+
+    # --- Module avant imprime : tablier incline et pare-chocs --------------
+    xa = t(fa1)
+    tx_, tz_ = P["tablier_fin"]
+    profil = [(xa, z0), (tx_, z0 + (tz_ - P["garde_nominale"])), (tx_ + 2, z_pont_dessus + 40),
+              (xa, z_pont_dessus + 40)]
+    objet("Module avant (tablier + pare-chocs)", bm_prisme_y(profil, -t(dl), t(dl)),
+          "Imprime PETG", "Pieces imprimees", 260)
+
+    # --- Module arriere imprime : rampe de franchissement et nacelles -------
+    xr = t(ar0)
+    rx, rz = P["rampe_fin"]
+    rz_rel = z0 + (rz - P["garde_nominale"])
+    profil = [(xr, z0), (xr, z_pont_dessus), (rx, rz_rel + 10), (rx, rz_rel)]
+    objet("Module arriere (rampe)", bm_prisme_y(profil, -t(dl), t(dl)),
+          "Imprime PETG", "Pieces imprimees", 220)
+
+    # --- Bras tires, paliers, roues, moteurs --------------------------------
+    y_palier = t(dl) - 6
+    y_bras = t(dl) + 0.4 + POUTRE_E / 2
+    y_roue = y_bras + POUTRE_E / 2 + 2 + P["roue_l"] / 2
+    for s, cote in ((1, "gauche"), (-1, "droit")):
+        boite(f"Palier de pivot {cote}", (32, 12, piv_z - z_pont_dessus + 8),
+              (piv_x, s * y_palier, (z_pont_dessus + piv_z + 8) / 2), "Imprime PETG", "Pieces imprimees", 25)
+        cylindre(f"Axe de pivot {cote}", 2.4, 30, (piv_x, s * (y_palier + 8), piv_z), "Y",
+                 "Moteur", "Pieces imprimees", 3)
+        bm = bm_boite(L + 12, POUTRE_E, 12)
+        objet(f"Bras tire {cote}", bm, "Imprime PETG", "Pieces imprimees", 30,
+              loc=((piv_x + roue_x) / 2, s * y_bras, (piv_z + r) / 2), rot=(0, -a, 0))
+        cylindre(f"Roue {cote}", r, P["roue_l"], (roue_x, s * y_roue, r), "Y", "Pneu TPU", "Composants", 60)
+        cylindre(f"Moyeu {cote}", r * 0.55, P["roue_l"] + 1, (roue_x, s * y_roue, r), "Y",
+                 "Imprime PETG", "Pieces imprimees", 0)
+        ym = s * (y_bras - POUTRE_E / 2 - P["moteur_l"] / 2)
+        cylindre(f"Motoreducteur {cote}", P["moteur_d"] / 2, P["moteur_l"], (roue_x, ym, r), "Y",
+                 "Moteur", "Composants", 180)
+        boite(f"Bride moteur {cote}", (P["moteur_d"] + 10, 5, P["moteur_d"] + 10),
+              (roue_x, s * (y_bras - POUTRE_E / 2 - 2.5), r), "Imprime PETG", "Pieces imprimees", 12)
+
+    # --- Appuis passifs --------------------------------------------------
+    # Rigides, solidaires de l'ossature : dessines au sol pour la garde
+    # nominale, ils suivent la caisse quand l'angle des bras change.
+    dz = z0 - P["garde_nominale"]
+    H["appuis_dz"] = dz
+    ax, ay = P["appui_av_pos"]
+    d = P["appui_av_d"]
+    for s in (1, -1):
+        cylindre(f"Bille porteuse avant {s:+d}", d / 2, d, (ax, s * ay, dz + d / 2), "Z", "Moteur", "Composants", 25,
+                 segments=24)
+        cylindre(f"Boitier bille avant {s:+d}", d / 2 + 4, z0 - dz - d * 0.8,
+                 (ax, s * ay, dz + (z0 - dz + d * 0.8) / 2), "Z", "Imprime PETG", "Pieces imprimees", 6)
+    ax, ay = P["appui_ar_pos"]
+    d = P["appui_ar_d"]
+    for s in (1, -1):
+        cylindre(f"Roulette folle arriere {s:+d}", d / 2, 18, (ax, s * ay, dz + d / 2), "Y", "Pneu TPU",
+                 "Composants", 35)
+        boite(f"Chape roulette arriere {s:+d}", (d * 0.7, 26, 8), (ax, s * ay, dz + d + 2), "Imprime PETG",
+              "Pieces imprimees", 10)
+
+    # --- Batterie 6S4P, directement au-dessus de la ligne des roues --------
+    nl, nc, nx = P["pack"]
+    cd, cl = P["cellule_d"], P["cellule_l"]
+    pack = bmesh.new()
+    for i in range(nl):
+        for k in range(nc):
+            for j in range(nx):
+                bm_cylindre(cd / 2 - 0.2, cl - 1, ((j - (nx - 1) / 2) * cl, (i - (nl - 1) / 2) * cd,
+                                                   z_pont_dessus + cd / 2 + k * cd), "X", 16, pack)
+    objet("Batterie 6S4P", pack, "Batterie", "Composants", nl * nc * nx * 46)
+    boite("BMS", (50, 40, 10), (-92, -40, z_pont_dessus + 5), "Carte", "Composants", 40)
+
+    # --- Aspiration : bac et turbine, volume reserve pour l'etape 9 --------
+    boite("Bac a poussiere (reserve)", (64, 140, 60), (96, 0, z_pont_dessus + 30), "Reserve", "Volumes reserves",
+          120)
+    boite("Turbine Delta (a mesurer)", (50, 48, 40), (105, 100, z_pont_dessus + 20), "Composant", "Composants",
+          180)
+    boite("Brosse et bouche (reserve)", (40, 180, z0 - 4), (115, 0, 2 + (z0 - 4) / 2), "Reserve",
+          "Volumes reserves")
+
+    # --- Electronique ------------------------------------------------------
+    boite("Tiroir ESP32 mouvement", (50, 64, 22), (-92, 30, z_pont_dessus + 11), "Carte", "Composants", 60)
+    boite("Waveshare ESP32-P4", (90, 65, 16), (-2, 0, z_haut_dessus + 8), "Carte", "Composants", 60)
+
+    # --- Lidar sur le pont superieur -------------------------------------
+    lx = P["lidar_x"]
+    sx, sy, sz = P["lidar_socle"]
+    z_adapt = z_haut + PL
+    boite("Adaptateur lidar", (sx + 10, sy + 14, 4), (lx, 0, z_adapt + 2), "Imprime PETG", "Pieces imprimees", 25)
+    z_socle = z_adapt + 4
+    boite("Lidar Neato - socle", (sx, sy, sz), (lx, 0, z_socle + sz / 2), "Composant", "Composants", 120)
+    td, th = P["lidar_tourelle_d"], P["lidar_tourelle_h"]
+    tour_x = lx + sx / 2 - td / 2
+    cylindre("Lidar Neato - tourelle", td / 2, th, (tour_x, 0, z_socle + sz + th / 2), "Z", "Composant",
+             "Composants", 80, segments=48)
+    z_scan = z_socle + sz + P["lidar_plan"]
+    H["z_scan"] = z_scan
+    H["tour_x"] = tour_x
+    disque = bm_cylindre(230, 0.5, (tour_x, 0, z_scan), "Z", 96)
+    objet("Plan de balayage lidar", disque, "Plan lidar", "Reperes")
+
+    # --- Perception avant : camera sur mat, matrice ToF, ToF de vide --------
+    nm = P["camera_mat_briques"]
+    colonne("Mat camera", 17, 0, z_pont_dessus, nm)
+    z_cam = z_pont_dessus + nm * BR + 8
+    ci = math.radians(P["camera_inclinaison"])
+    boite("Support camera", (14, 32, 16), (t(17), 0, z_cam - 2), "Imprime PETG", "Pieces imprimees", 6)
+    objet("Camera OV5647", bm_boite(10, 25, 24), "Capteur", "Composants", 8,
+          loc=(t(17) + 10, 0, z_cam), rot=(0, ci, 0))
+    ti = math.radians(P["tof_inclinaison"])
+    z_tof = z_pont_dessus + 40
+    boite("Support ToF", (16, 32, 6), (t(P["pont_avant"][1]) + 14, 0, z_tof + 3), "Imprime PETG",
+          "Pieces imprimees", 4)
+    objet("Matrice ToF VL53L5CX", bm_boite(5, 25, 20), "Capteur", "Composants", 5,
+          loc=(t(P["pont_avant"][1]) + 16, 0, z_tof + 14), rot=(0, ti, 0))
+    for y in (-90, 0, 90):
+        boite(f"ToF vide avant {y}", (13, 20, 3), (t(P["pont_avant"][1]) - 8, y, z0 - 1.5), "Capteur",
+              "Composants", 3)
+    boite("ToF vide arriere", (13, 20, 3), (t(P["pont_arriere"][0]) + 8, 0, z0 - 1.5), "Capteur", "Composants", 3)
+
+    # --- Sol ---------------------------------------------------------------
+    sol = bm_boite(900, 900, 1, (0, 0, -0.5))
+    objet("Sol", sol, "Sol", "Reperes")
+
+    return H
+
+
+# ---------------------------------------------------------------------------
+# Controles : centre de gravite, lest, occultations du lidar
+# ---------------------------------------------------------------------------
+
+def centre_objet(o):
+    bb = [o.matrix_world @ Vector(c) for c in o.bound_box]
+    return sum(bb, Vector()) / 8.0, bb
+
+
+def controles(H):
+    lignes = []
+    m_tot = 0.0
+    g = Vector()
+    for o, m, _ in OBJETS:
+        if m <= 0:
+            continue
+        c, _ = centre_objet(o)
+        m_tot += m
+        g += c * m
+    g /= m_tot
+    cg = bmesh.new()
+    bmesh.ops.create_uvsphere(cg, u_segments=16, v_segments=8, radius=6)
+    objet("Centre de gravite", cg, "Centre de gravite", "Reperes", loc=g)
+
+    lest = P["masse_cible"] - m_tot
+    lignes.append(f"angle des bras          {P['bras_angle']:.0f} deg")
+    lignes.append(f"garde sous l'ossature   {H['z0']:.1f} mm")
+    lignes.append(f"axe des roues           X = {H['roue_x']:.1f} mm")
+    lignes.append(f"masse estimee           {m_tot / 1000:.2f} kg")
+    lignes.append(f"lest pour 5 kg          {max(lest, 0) / 1000:.2f} kg, a poser bas au-dessus de la ligne des roues")
+    lignes.append(f"centre de gravite       X = {g.x:.1f}  Y = {g.y:.1f}  Z = {g.z:.1f} mm")
+    lignes.append(f"  ecart a l'axe roues   {g.x - H['roue_x']:+.1f} mm (negatif = en arriere)")
+    dz = H["appuis_dz"]
+    if abs(dz) < 0.5:
+        etat = "au sol"
+    elif dz > 0:
+        etat = f"DECOLLES de {dz:.1f} mm : seules les roues portent, la caisse bascule"
+    else:
+        etat = f"ENFONCES de {-dz:.1f} mm : les appuis portent, les roues se delestent"
+    lignes.append(f"appuis passifs          {etat}")
+    lignes.append(f"plan de balayage lidar  Z = {H['z_scan']:.1f} mm")
+
+    genants = []
+    for o, _, coll in OBJETS:
+        if o.name.startswith("Lidar") or coll in ("Reperes",) or o.name.startswith("Adaptateur lidar"):
+            continue
+        _, bb = centre_objet(o)
+        zmax = max(v.z for v in bb)
+        if zmax > H["z_scan"] - 5:
+            genants.append(f"{o.name} (sommet {zmax:.1f})")
+    lignes.append("occultation du lidar    " + (", ".join(genants) if genants else "aucune, marge 5 mm"))
+    return lignes
+
+
+# ---------------------------------------------------------------------------
+# Vues et rendus
+# ---------------------------------------------------------------------------
+
+def camera(nom, loc, cible, ortho=None):
+    cam = bpy.data.cameras.new(nom)
+    cam.clip_start = 1
+    cam.clip_end = 20000
+    if ortho:
+        cam.type = "ORTHO"
+        cam.ortho_scale = ortho
+    else:
+        cam.lens = 60
+    o = bpy.data.objects.new(nom, cam)
+    o.location = loc
+    o.rotation_euler = (Vector(cible) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+    collection("Vues").objects.link(o)
+    return o
+
+
+def rendre(dossier, H):
+    s = bpy.context.scene
+    s.render.engine = "BLENDER_WORKBENCH"
+    sh = s.display.shading
+    sh.light = "STUDIO"
+    sh.color_type = "MATERIAL"
+    sh.show_object_outline = True
+    sh.show_cavity = True
+    sh.show_shadows = False
+    s.render.resolution_x = 1600
+    s.render.resolution_y = 1100
+    s.render.film_transparent = False
+    try:
+        s.view_settings.view_transform = "Standard"
+    except Exception:
+        pass
+    vues = {
+        "iso": camera("Vue iso", (820, -700, 560), (0, 0, 60)),
+        "iso-arriere": camera("Vue iso arriere", (-820, 700, 560), (0, 0, 60)),
+        "cote": camera("Vue de cote", (0, -1000, 80), (0, 0, 80), ortho=440),
+        "dessus": camera("Vue de dessus", (0, 0, 1000), (0, 0.01, 0), ortho=500),
+    }
+    vues["dessus-pont-bas"] = vues["dessus"]
+    # Etage superieur : tout ce qui commence au niveau du pont superieur
+    haut = [o for o, _, _ in OBJETS
+            if min((o.matrix_world @ Vector(c)).z for c in o.bound_box) >= H["z_haut"] - 0.5]
+    et_haut, et_bas = collection("Etiquettes haut"), collection("Etiquettes bas")
+    os.makedirs(dossier, exist_ok=True)
+    for nom, cam in vues.items():
+        et_haut.hide_render = nom != "dessus"
+        et_bas.hide_render = nom != "dessus-pont-bas"
+        for o in haut:
+            o.hide_render = nom == "dessus-pont-bas"
+        s.camera = cam
+        s.render.filepath = os.path.join(dossier, f"{nom}.png")
+        bpy.ops.render.render(write_still=True)
+    for o in haut:
+        o.hide_render = False
+    s.camera = vues["iso"]
+
+
+def etiquettes(H):
+    z = H["z_haut_dessus"] + 60
+    for texte, x, y in (("lidar", H["tour_x"], 0), ("P4", -2, 0), ("bac", 96, 0), ("turbine", 105, 100),
+                        ("camera", 150, 30), ("roue", H["roue_x"], 150), ("roue", H["roue_x"], -150),
+                        ("rampe", -165, 60), ("tablier", 165, -60)):
+        etiquette(texte, (x, y - 4, z), "Etiquettes haut")
+    for texte, x, y in (("bac", 96, 0), ("turbine", 105, 100), ("camera", 150, 30),
+                        ("tiroir ESP32", -92, 30), ("BMS", -92, -40), ("batterie 6S4P", 0, 0),
+                        ("moteur", H["roue_x"], 95), ("moteur", H["roue_x"], -95),
+                        ("pivot", t(P["pivot"][0]) + 8, 112), ("pivot", t(P["pivot"][0]) + 8, -112),
+                        ("rampe", -165, 60), ("tablier", 165, -60)):
+        etiquette(texte, (x, y - 4, z), "Etiquettes bas")
+
+
+# ---------------------------------------------------------------------------
+
+def main():
+    lire_arguments()
+    vider_scene()
+    couleurs()
+    H = construire()
+    etiquettes(H)
+    rapport = controles(H)
+
+    ici = os.path.dirname(os.path.abspath(__file__))
+    rendre(os.path.join(ici, "rendus"), H)
+
+    # Vue 3D ouverte sur la vue iso quand on ouvre le .blend
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ici, "maquette.blend"))
+
+    print("\n=== maquette aspimov v0 ===")
+    for l in rapport:
+        print(l)
+    print("\n--- nomenclature LEGO ---")
+    for k in sorted(NOMENCLATURE):
+        print(f"{NOMENCLATURE[k]:4d}  {k}")
+
+
+main()
