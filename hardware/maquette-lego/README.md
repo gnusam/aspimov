@@ -37,23 +37,45 @@ centre du châssis.
 
 | Zone | Étendue | Contenu |
 |---|---|---|
-| Pont avant | X 40 à 144 mm, pleine largeur | bac, turbine, paliers de pivot, mât caméra, billes porteuses |
-| Épine centrale | \|Y\| <= 56 mm | batterie, **directement au-dessus de la ligne des roues** |
-| Baies moteur | X -40 à 40 mm, \|Y\| > 56 mm | motoréducteurs, libres de monter et descendre avec les bras |
+| Pont avant | X 112 à 144 mm, pleine largeur | bac, turbine, mât caméra, billes porteuses |
+| Épine centrale | X -40 à 112 mm, \|Y\| <= 56 mm | batterie, **directement au-dessus de la ligne des roues**, et appui du pont avant |
+| Baies des modules | X -40 à 112 mm, \|Y\| > 56 mm | modules de roue Neato, libres de monter et descendre |
 | Pont arrière | X -120 à -40 mm, pleine largeur | tiroir ESP32 mouvement, BMS |
 | Pont supérieur | X -160 à 48 mm, sur colonnes 2x2 de 5 briques | lidar, carte P4 |
+| Pieds de palier | X 112 à 136 mm, au droit de chaque module | poutres Technic à plat sous le pied du chevalet, traverse imprimée entre les deux |
 | Module avant imprimé | X 144 à 176 mm | tablier incliné, pare-chocs, support de la matrice ToF |
 | Module arrière imprimé | X -176 à -120 mm | rampe de franchissement, chapes des roulettes |
 
-Encombrement : 352 x 327 mm hors tout, lidar à 146 mm de haut.
+Encombrement : 352 x 351 mm hors tout, lidar à 146 mm de haut. La largeur
+vient des modules : 77 mm chacun, palier compris.
 
 ![Vue de côté](rendus/cote.png)
 
-**Bras tirés (D7).** Pivot à 7 tenons en avant de l'origine et à 72 mm du
-sol, entraxe 64 mm (un bras à 9 trous), roue derrière et en dessous. À 30°,
-l'axe des roues tombe sur X = 0,6 mm et la garde sous l'ossature est de
-30 mm. Le bras, sa bride moteur et le palier sont imprimés : 1,2 N·m par bras
-sort du domaine du LEGO.
+**Modules de roue Neato sur bras tirés (D7).** Le bras n'est plus à
+dessiner : c'est le module Neato lui-même, moteur à codeur, réducteur et
+roue de 75 mm compris. Son axe de pivot est à 88 mm de l'axe de roue, à
+9,75 tenons en avant de l'origine et à 81,5 mm du sol. À 30°, l'axe des
+roues tombe sur X = 1,8 mm et la garde sous l'ossature est de 30 mm. Toutes
+les cotes du module sont dans `hardware/lib_module_neato.py`, source unique
+partagée avec le palier.
+
+**Palier imprimé, en chevalet.** Il tient les deux bouts de l'axe de
+4 x 61 mm en haut, et **porte sur le pont avant par son pied**, en avant du
+module. L'effort de la roue descend dans la matière imprimée et charge le
+LEGO en compression ; les goujons ne font que positionner la pièce. Une
+**traverse imprimée** relie les deux paliers et ferme le chemin d'effort.
+Voir [interface-roue-neato](../interface-roue-neato).
+
+**Ce que les modules imposent à l'implantation.** Ils font 77 mm de large
+avec leur palier, et s'étendent de l'arrière de la roue jusqu'à 105 mm en
+avant du pivot. Trois conséquences, toutes visibles dans le script :
+
+- la caisse passe de 256 à **288 mm de large**, sans quoi le carter entre
+  dans l'épine et dans la batterie ;
+- le pont avant recule à X 112 : devant lui, les baies sont libres sur
+  toute la hauteur, et c'est l'épine qui le porte ;
+- le pied des paliers pose sur le pont avant, sur des poutres Technic à
+  plat : c'est la seule chose que ce pont porte vraiment.
 
 **Batterie 6S4P.** 24 cellules couchées selon X, 6 de front, 2 couches,
 2 de long : 111 x 130 x 37 mm. Elle loge entre les deux moteurs avec 3 mm de
@@ -74,11 +96,11 @@ questions 1 et 2 de la liste du prototypage.
 ```
 angle des bras          30 deg
 garde sous l'ossature   30.0 mm
-axe des roues           X = 0.6 mm
-masse estimee           4.00 kg
-lest pour 5 kg          1.00 kg, a poser bas au-dessus de la ligne des roues
-centre de gravite       X = 1.0  Y = 4.6  Z = 57.8 mm
-  ecart a l'axe roues   +0.4 mm (negatif = en arriere)
+axe des roues           X = 1.8 mm
+masse estimee           4.12 kg
+lest pour 5 kg          0.88 kg, a poser bas au-dessus de la ligne des roues
+centre de gravite       X = 7.7  Y = 4.6  Z = 58.9 mm
+  ecart a l'axe roues   +5.9 mm (negatif = en arriere)
 appuis passifs          au sol
 plan de balayage lidar  Z = 131.4 mm
 occultation du lidar    aucune, marge 5 mm
@@ -88,8 +110,12 @@ La masse est une estimation par poste ; elle sert à dimensionner le lest
 qui ramène la maquette aux 5 kg des calculs de D7. Le décalage latéral de
 4,6 mm vient de la turbine, seule d'un côté.
 
-La nomenclature LEGO sort en fin de rapport : 36 briques 2x2, 24 plaques,
-18 poutres Technic pour cette version.
+La nomenclature LEGO sort en fin de rapport : 66 briques 2x2, 43 plaques,
+32 poutres Technic pour cette version.
+
+Un contrôle d'interpénétration entre les volumes du module et le reste de la
+maquette se lance à part, et c'est lui qui a imposé les corrections
+d'implantation ci-dessus.
 
 ## Ce que la maquette révèle déjà
 
@@ -126,7 +152,7 @@ n'est pas un objectif de la v0, mais c'est la première cote à regagner.
 |---|---|
 | Lidar Neato XV | socle 100 x 76 x 20 mm, tourelle 70 mm de diamètre sur 30 mm, plan à 15 mm |
 | Turbine Delta | 50 x 48 x 40 mm |
-| Motoréducteur | 37 mm de diamètre, 70 mm de corps, type JGB37-520 avec codeur |
+| Module de roue Neato | cotes relevées, voir `hardware/lib_module_neato.py` et `interface-roue-neato/cotes-module.svg` |
 | Waveshare ESP32-P4 | 90 x 65 x 16 mm |
 
 ## Hors périmètre de la v0

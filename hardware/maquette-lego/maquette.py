@@ -26,6 +26,9 @@ import bmesh
 import bpy
 from mathutils import Vector
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import lib_module_neato as mod   # noqa: E402  cotes relevees du module de roue
+
 # ---------------------------------------------------------------------------
 # Grille LEGO
 # ---------------------------------------------------------------------------
@@ -51,23 +54,24 @@ def t(n):
 P = {
     # Ossature, en tenons. Le chassis fait 40 x 32 tenons hors modules
     # imprimes avant et arriere.
-    "demi_largeur": 16,            # Y = +-16 tenons = +-128 mm
-    "pont_avant": (5, 18),         # X de 40 a 144 mm
+    "demi_largeur": 18,            # Y = +-18 tenons = +-144 mm : les modules sont larges
+    "pont_avant": (14, 18),        # X de 112 a 144 mm : les modules occupent le reste
+    "epine_avant": 14,             # l'epine centrale va jusqu'a 14 tenons, entre les modules
     "pont_arriere": (-15, -5),     # X de -120 a -40 mm
     "epine_demi_largeur": 7,       # epine centrale, |Y| <= 56 mm
     "garde_nominale": 30.0,        # dessous de l'ossature au sol, bras a l'angle nominal
     "pont_haut_briques": 5,        # hauteur des colonnes du pont superieur
     "pont_haut": (-20, 6),         # X du pont superieur, en tenons
 
-    # Roues motrices et bras tires (D6, D7)
-    "roue_d": 80.0,                # 80 retenu, 100 en alternative
-    "roue_l": 26.0,
-    "bras_entraxe": 64.0,          # entraxe d'un bras a 9 trous
+    # Modules de roue Neato sur bras tires (D6, D7). Cotes : lib_module_neato
+    "roue_d": mod.MOD["roue_d"],   # 75 mm, roue du module
+    "bras_l": mod.MOD["bras_l"],   # 88 mm, axe de pivot -> axe de roue
     "bras_angle": 30.0,            # degres sous l'horizontale, 10 = bas, 50 = haut
     "bras_angle_nominal": 30.0,
-    "pivot": (7, 72.0),            # pivot : X en tenons, Z en mm au nominal
-    "moteur_d": 37.0,              # motoreducteur type JGB37-520 avec codeur
-    "moteur_l": 70.0,              # corps, arbre non compris
+    "pivot": (9.75, 81.5),         # pivot : X en tenons, Z en mm au nominal
+    "module_y": 110.0,             # axe du tube du module, depuis l'axe du robot
+    "palier_h": 10.0,              # dessous de la semelle du palier au-dessus de l'axe
+    "palier_e": 7.2,               # epaisseur de la semelle du palier
 
     # Appuis passifs (question 1 et 2 de PROTOTYPAGE.md)
     "appui_av_d": 25.0,            # billes porteuses
@@ -304,6 +308,27 @@ def poutre(nom, x0, y0, z0, n, axe, masse_trou=0.9):
     compter(f"poutre Technic {n} trous")
 
 
+def poutre_plat(nom, x0, y0, z0, n, axe):
+    """Poutre Technic posee a plat : trous verticaux, au pas de 8 mm.
+
+    C'est la piece sur laquelle se goupille la semelle d'un palier imprime.
+    (x0, y0) est le centre du premier trou, z0 le dessous de la poutre.
+    """
+    bm = bmesh.new()
+    zc = z0 + POUTRE_E / 2
+    if axe == "X":
+        bm_boite(t(n), POUTRE_H, POUTRE_E, (x0 + t(n - 1) / 2, y0, zc), bm)
+    else:
+        bm_boite(POUTRE_H, t(n), POUTRE_E, (x0, y0 + t(n - 1) / 2, zc), bm)
+    objet(nom, bm, "LEGO gris fonce", "Chassis LEGO", n * 0.9)
+    trous = bmesh.new()
+    for i in range(n):
+        cx = (x0 + t(i), y0) if axe == "X" else (x0, y0 + t(i))
+        bm_cylindre(2.4, POUTRE_E + 0.2, (cx[0], cx[1], zc), "Z", 12, trous)
+    objet(nom + " trous", trous, "LEGO trou", "Chassis LEGO")
+    compter(f"poutre Technic {n} trous")
+
+
 def poutres_ligne(nom, x0, y0, z0, n, axe):
     pos = 0
     for k, s in enumerate(decouper(n, POUTRES_STD)):
@@ -363,7 +388,7 @@ def construire():
 
     # Hauteur de caisse : les bras fixent la garde. Au nominal, dessous de
     # l'ossature a garde_nominale ; ailleurs, elle suit l'angle des bras.
-    L = P["bras_entraxe"]
+    L = P["bras_l"]
     r = P["roue_d"] / 2
     piv_x = t(P["pivot"][0])
     piv_dz_nom = P["pivot"][1] - P["garde_nominale"]          # pivot au-dessus du dessous d'ossature
@@ -391,19 +416,21 @@ def construire():
             poutres_ligne(f"Traverse {nom} {int(xb)}", xb, -yb + T, z_poutre, 2 * dl - 2, "Y")
     # Epine : deux poutres qui relient les ponts par-dessus les baies moteur
     ye = t(ep) - T / 2
+    ea = P["epine_avant"]
     for s in (1, -1):
         poutres_ligne(f"Epine {'gauche' if s > 0 else 'droite'}", t(ar1) + T * 1.5, s * ye, z_poutre,
-                      fa0 - ar1 - 2, "X")
+                      ea - ar1 - 2, "X")
 
     # --- Ponts de plaques ---------------------------------------------------
     pont_plaques("Pont avant", fa0, fa1, -dl, dl, z_pont)
     pont_plaques("Pont arriere", ar0, ar1, -dl, dl, z_pont)
-    pont_plaques("Epine", ar1, fa0, -ep, ep, z_pont)
+    # L'epine passe entre les deux modules et porte le pont avant
+    pont_plaques("Epine", ar1, P["epine_avant"], -ep, ep, z_pont)
 
     # --- Pont superieur sur colonnes ---------------------------------------
     h0, h1 = P["pont_haut"]
     nb = P["pont_haut_briques"]
-    for tx, ty in ((-14.5, 14.5), (-14.5, -14.5), (-6.5, 14.5), (-6.5, -14.5), (5.5, 8.5), (5.5, -8.5)):
+    for tx, ty in ((-14.5, 16.5), (-14.5, -16.5), (-6.5, 16.5), (-6.5, -16.5), (5.5, 5.5), (5.5, -5.5)):
         colonne(f"Colonne {tx} {ty}", tx, ty, z_pont_dessus, nb)
     pont_plaques("Pont superieur", h0, h1, -dl, dl, z_haut)
 
@@ -423,26 +450,48 @@ def construire():
     objet("Module arriere (rampe)", bm_prisme_y(profil, -t(dl), t(dl)),
           "Imprime PETG", "Pieces imprimees", 220)
 
-    # --- Bras tires, paliers, roues, moteurs --------------------------------
-    y_palier = t(dl) - 6
-    y_bras = t(dl) + 0.4 + POUTRE_E / 2
-    y_roue = y_bras + POUTRE_E / 2 + 2 + P["roue_l"] / 2
-    for s, cote in ((1, "gauche"), (-1, "droit")):
-        boite(f"Palier de pivot {cote}", (32, 12, piv_z - z_pont_dessus + 8),
-              (piv_x, s * y_palier, (z_pont_dessus + piv_z + 8) / 2), "Imprime PETG", "Pieces imprimees", 25)
-        cylindre(f"Axe de pivot {cote}", 2.4, 30, (piv_x, s * (y_palier + 8), piv_z), "Y",
-                 "Moteur", "Pieces imprimees", 3)
-        bm = bm_boite(L + 12, POUTRE_E, 12)
-        objet(f"Bras tire {cote}", bm, "Imprime PETG", "Pieces imprimees", 30,
-              loc=((piv_x + roue_x) / 2, s * y_bras, (piv_z + r) / 2), rot=(0, -a, 0))
-        cylindre(f"Roue {cote}", r, P["roue_l"], (roue_x, s * y_roue, r), "Y", "Pneu TPU", "Composants", 60)
-        cylindre(f"Moyeu {cote}", r * 0.55, P["roue_l"] + 1, (roue_x, s * y_roue, r), "Y",
-                 "Imprime PETG", "Pieces imprimees", 0)
-        ym = s * (y_bras - POUTRE_E / 2 - P["moteur_l"] / 2)
-        cylindre(f"Motoreducteur {cote}", P["moteur_d"] / 2, P["moteur_l"], (roue_x, ym, r), "Y",
-                 "Moteur", "Composants", 180)
-        boite(f"Bride moteur {cote}", (P["moteur_d"] + 10, 5, P["moteur_d"] + 10),
-              (roue_x, s * (y_bras - POUTRE_E / 2 - 2.5), r), "Imprime PETG", "Pieces imprimees", 12)
+    # --- Modules de roue Neato, paliers imprimes et leur traverse -----------
+    # Le palier est un chevalet imprime : il tient l'axe de 4 x 61 mm en haut
+    # et porte sur le pont par son pied. L'effort de la roue descend dans la
+    # matiere imprimee et charge le LEGO en compression ; les goujons ne font
+    # que positionner. Une traverse imprimee relie les deux paliers.
+    y_mod = P["module_y"]
+    hauteur_pied = 33.1                               # axe -> dessous du pied
+    z_pied = piv_z - hauteur_pied                     # dessus des poutres du pied
+    H["z_pied"] = z_pied
+    demi_tube = mod.MOD["tube_l"] / 2
+    face_ext = demi_tube + 0.5
+    face_int = demi_tube - mod.MOD["levier_y"][1] - 0.5
+    axe_y = (face_int + face_ext) / 2                 # l'axe glisse, il est decale
+    pied_y = (face_int - 10.65, face_ext + 16.65)     # emprise du pied en Y
+    palette = {"module": "Composant", "gomme": "Pneu TPU", "moteur": "Moteur", "acier": "Moteur"}
+    stl = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                       "interface-roue-neato", "palier-gauche.stl")
+    for s_, cote in ((1, "gauche"), (-1, "droit")):
+        for nom, bm, matiere in mod.volumes(P["bras_angle"], axe_y):
+            for v in bm.verts:
+                v.co = Vector((v.co.x + piv_x, s_ * (v.co.y + y_mod), v.co.z + piv_z))
+            masse = mod.MOD["masse"] if nom == "Carter" else 0.0
+            objet(f"{nom} {cote}", bm, palette[matiere], "Composants", masse)
+        # Le palier vient de son propre script, tel qu'il sera imprime
+        if os.path.exists(stl):
+            bpy.ops.wm.stl_import(filepath=stl)
+            o = bpy.context.selected_objects[0]
+            o.name = f"Palier {cote}"
+            o.data.materials.append(MAT["Imprime PETG"])
+            o.location = (piv_x, s_ * y_mod, piv_z - hauteur_pied)
+            o.scale = (1, s_, 1)
+            for c in list(o.users_collection):
+                c.objects.unlink(o)
+            collection("Pieces imprimees").objects.link(o)
+            OBJETS.append((o, 45.0, "Pieces imprimees"))
+        # Poutres a plat sous le pied : elles posent sur le pont et calent la piece
+        for dy in (-33.85, -17.85, -1.85, 14.15, 30.15):
+            poutre_plat(f"Poutre pied {cote} {dy:+.0f}", piv_x + 38, s_ * (y_mod + dy),
+                        z_pied - POUTRE_E, 3, "X")
+    # Traverse imprimee : elle relie les deux pieds et ferme le chemin d'effort
+    boite("Traverse d'essieu", (24, 2 * (y_mod + face_int - 10.65), 10),
+          (piv_x + 46, 0, z_pied + 5), "Imprime PETG", "Pieces imprimees", 90)
 
     # --- Appuis passifs --------------------------------------------------
     # Rigides, solidaires de l'ossature : dessines au sol pour la garde
@@ -477,11 +526,11 @@ def construire():
     boite("BMS", (50, 40, 10), (-92, -40, z_pont_dessus + 5), "Carte", "Composants", 40)
 
     # --- Aspiration : bac et turbine, volume reserve pour l'etape 9 --------
-    boite("Bac a poussiere (reserve)", (64, 140, 60), (96, 0, z_pont_dessus + 30), "Reserve", "Volumes reserves",
+    boite("Bac a poussiere (reserve)", (64, 118, 60), (110, 0, z_pont_dessus + 30), "Reserve", "Volumes reserves",
           120)
-    boite("Turbine Delta (a mesurer)", (50, 48, 40), (105, 100, z_pont_dessus + 20), "Composant", "Composants",
+    boite("Turbine Delta (a mesurer)", (50, 48, 40), (125, 78, z_pont_dessus + 20), "Composant", "Composants",
           180)
-    boite("Brosse et bouche (reserve)", (40, 180, z0 - 4), (115, 0, 2 + (z0 - 4) / 2), "Reserve",
+    boite("Brosse et bouche (reserve)", (40, 200, z0 - 4), (128, 0, 2 + (z0 - 4) / 2), "Reserve",
           "Volumes reserves")
 
     # --- Electronique ------------------------------------------------------
