@@ -20,6 +20,16 @@ qui est arrivé aux Neato en octobre 2025.
 `aspimov` inverse les deux. Les capteurs changent de rôle, et rien de ce qui
 compte ne dépend d'un service distant.
 
+## Philosophie
+
+- **Une plateforme, pas seulement un aspirateur.** L'aspiration est un module parmi d'autres. Le robot sert aussi de banc pour la vision, l'apprentissage, la téléopération en vue subjective et une navigation qu'on maîtrise de bout en bout.
+- **Ouvert de bout en bout.** Matériel, CAO, logiciel et documentation sont publiés ici, sous licences libres, et le robot ne dépend d'aucun serveur. Quand Neato a coupé les siens en octobre 2025, il n'est resté qu'un bouton à ses robots : c'est exactement le scénario que le projet refuse.
+- **Être maître de sa machine.** Sa propre batterie, sa propre navigation, sa propre perception. Rien de ce qui compte n'est une boîte noire, et tout ce qui décide d'un freinage tourne à bord, sans attendre le wifi.
+- **Réemployer avant d'acheter.** Le lidar, la turbine et les modules de roue viennent de robots Neato hors service, les cellules 18650 de batteries de récupération triées une à une. Le reste se conçoit à partir de la fonction, pas à partir d'un catalogue.
+- **Avancer par démonstrations.** Chaque étape se clôt par une démonstration, et rien ne se commande avant qu'elle soit faite. Le prototype se monte en LEGO et en pièces imprimées : le LEGO tient la géométrie, l'impression tient les efforts, et une pièce ratée se refait dans la soirée.
+- **Tout se reconstruit, tout se justifie.** Chaque pièce sort d'un script, et chaque décision est écrite avec son motif dans [DECISIONS.md](docs/DECISIONS.md). Les hypothèses encore ouvertes sont listées, pas cachées : qui reprend le projet peut tout régénérer et comprendre pourquoi c'est ainsi.
+- **Ne plus se planter.** Rapide quand il faut, précis quand il faut, et plus jamais coincé à la moindre bosse ou au moindre objet qui traîne. C'est le vrai cahier des charges, détaillé dans [ANTI-BLOCAGE.md](docs/ANTI-BLOCAGE.md).
+
 ## Les deux principes
 
 **1. Inverser les rôles des capteurs.**
