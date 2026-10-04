@@ -68,20 +68,33 @@ wifi**. Vidéo en RTP/H.264 vers le PC, qui réexpose en WebRTC.
   franchit.
 - Batterie 6S en cellules 18650 de récupération **triées**, avec un BMS à
   liaison série. C'est le tri qui fait l'équilibre, pas le BMS.
+- Pour le prototype, les roues motrices sont des **modules de roue Neato repris tels quels** : moteur à codeur, réducteur, roue de 75 mm et ressort. Comme sur tout aspirateur robot, la roue est en butée haute sur sol plat et ne fait que descendre, dans un creux ou quand on soulève le robot. Ce que ce choix change dans D6 et D7 est détaillé dans [hardware/interface-roue-neato](hardware/interface-roue-neato).
+- Le pack est assemblé maison : ses groupes de cellules peuvent être répartis dans le robot, là où leur masse sert.
 
 ## État
 
-Projet en conception. Rien n'est construit. Le dépôt contient pour l'instant
-les documents de conception et un premier outil.
+Projet en conception, premières pièces en cours. Le dépôt contient les documents de conception, un premier outil, la maquette LEGO de la plateforme et le support imprimé des roues.
+
+| Date | Avancement |
+|---|---|
+| 2026-09-11 | conception : architecture, décisions, cahier des charges anti-blocage |
+| 2026-09-21 | maquette LEGO v0 de la plateforme, générée par script dans Blender, avec contrôle de masse, de centre de gravité et d'occultation du lidar |
+| 2026-09-22 | reprise des modules de roue Neato : cotes relevées, premier support imprimé, maquette élargie en conséquence |
+| 2026-10-04 | support v2 calé sur la grille Technic, débattement des roues animé et contrôlé, première impression d'essai en PLA |
+
+Les hypothèses encore ouvertes sur le support des roues, et la façon dont il se construit, sont dans [la page de construction des supports moteurs](hardware/interface-roue-neato/CONSTRUCTION.md).
 
 | Fichier | Contenu |
 |---|---|
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | l'architecture complète, capteurs, liaison, batterie, étapes |
+| [docs/BLOCS.md](docs/BLOCS.md) | le découpage en blocs fonctionnels et les contrats entre eux |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | une entrée par décision structurante, **avec son motif** |
 | [docs/ANTI-BLOCAGE.md](docs/ANTI-BLOCAGE.md) | le vrai cahier des charges : les trois pannes à corriger |
 | [docs/FRANCHISSEMENT.md](docs/FRANCHISSEMENT.md) | séquence de franchissement d'une marche |
 | [docs/PROTOTYPAGE.md](docs/PROTOTYPAGE.md) | LEGO pour la géométrie, impression pour les efforts |
 | [outils/vl53-identify](outils/vl53-identify) | identifier les capteurs ToF reçus, L0X ou L1X |
+| [hardware/maquette-lego](hardware/maquette-lego) | maquette LEGO v0 de la plateforme, débattement des roues animé |
+| [hardware/interface-roue-neato](hardware/interface-roue-neato) | support imprimé des modules de roue Neato, et [sa construction](hardware/interface-roue-neato/CONSTRUCTION.md) |
 
 `DECISIONS.md` est le fichier à lire en premier si vous vous demandez
 « pourquoi pas plutôt… ». Les chenilles, la stéréo par caméras de portable,
