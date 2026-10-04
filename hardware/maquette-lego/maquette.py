@@ -18,6 +18,7 @@ maquette. Code couleur :
     bleu      volumes reserves (bac, brosse)
 """
 
+import importlib
 import math
 import os
 import sys
@@ -25,9 +26,16 @@ import sys
 import bmesh
 import bpy
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+HARDWARE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, HARDWARE)
+sys.path.insert(0, os.path.join(HARDWARE, "interface-roue-neato"))
 import lib_module_neato as mod   # noqa: E402  cotes relevees du module de roue
+import palier as pal             # noqa: E402  cotes du palier imprime
+# une fenetre Blender ouverte garde sinon les versions deja importees
+importlib.reload(mod)
+importlib.reload(pal)
 
 # ---------------------------------------------------------------------------
 # Grille LEGO
@@ -70,8 +78,6 @@ P = {
     "bras_angle_nominal": 30.0,
     "pivot": (9.75, 81.5),         # pivot : X en tenons, Z en mm au nominal
     "module_y": 110.0,             # axe du tube du module, depuis l'axe du robot
-    "palier_h": 10.0,              # dessous de la semelle du palier au-dessus de l'axe
-    "palier_e": 7.2,               # epaisseur de la semelle du palier
 
     # Appuis passifs (question 1 et 2 de PROTOTYPAGE.md)
     "appui_av_d": 25.0,            # billes porteuses
@@ -123,7 +129,8 @@ def vider_scene():
         bpy.data.objects.remove(o, do_unlink=True)
     for c in list(bpy.data.collections):
         bpy.data.collections.remove(c)
-    for blocs in (bpy.data.meshes, bpy.data.materials, bpy.data.curves, bpy.data.cameras, bpy.data.lights):
+    for blocs in (bpy.data.meshes, bpy.data.materials, bpy.data.curves, bpy.data.cameras, bpy.data.lights,
+                  bpy.data.actions):
         for b in list(blocs):
             blocs.remove(b)
     s = bpy.context.scene
@@ -179,7 +186,7 @@ def couleurs():
     materiau("Capteur", (0.60, 0.10, 0.45, 1.0))
     materiau("Reserve", (0.20, 0.45, 0.95, 0.25))
     materiau("Plan lidar", (0.95, 0.15, 0.15, 0.07))
-    materiau("Sol", (0.88, 0.87, 0.84, 1.0))
+    materiau("Sol", (0.88, 0.87, 0.84, 0.12))         # transparent : on voit le dessous du robot
     materiau("Centre de gravite", (0.90, 0.05, 0.05, 1.0))
     materiau("Etiquette", (0.02, 0.02, 0.02, 1.0))
 
@@ -189,6 +196,7 @@ def couleurs():
 # ---------------------------------------------------------------------------
 
 OBJETS = []   # (objet, masse en g, collection)
+MODULE = []   # pieces des modules de roue, qui tournent autour de leur pivot
 
 
 def objet(nom, bm, mat, coll, masse=0.0, loc=(0, 0, 0), rot=(0, 0, 0)):
@@ -451,28 +459,27 @@ def construire():
           "Imprime PETG", "Pieces imprimees", 220)
 
     # --- Modules de roue Neato, paliers imprimes et leur traverse -----------
-    # Le palier est un chevalet imprime : il tient l'axe de 4 x 61 mm en haut
-    # et porte sur le pont par son pied. L'effort de la roue descend dans la
-    # matiere imprimee et charge le LEGO en compression ; les goujons ne font
-    # que positionner. Une traverse imprimee relie les deux paliers.
+    # Le palier est un bloc imprime sur la grille Technic : il tient l'axe de
+    # 4 x 61 mm, pose sur le pont par son pied, et ses flancs et son dessus en
+    # escalier recoivent des goujons pour les renforts. Une traverse imprimee
+    # relie les deux paliers. Ses cotes viennent de son propre script.
     y_mod = P["module_y"]
-    hauteur_pied = 33.1                               # axe -> dessous du pied
+    C = pal.cotes()
+    hauteur_pied = pal.P["hauteur_pied"]              # axe -> dessous du pied
     z_pied = piv_z - hauteur_pied                     # dessus des poutres du pied
     H["z_pied"] = z_pied
-    demi_tube = mod.MOD["tube_l"] / 2
-    face_ext = demi_tube + 0.5
-    face_int = demi_tube - mod.MOD["levier_y"][1] - 0.5
-    axe_y = (face_int + face_ext) / 2                 # l'axe glisse, il est decale
-    pied_y = (face_int - 10.65, face_ext + 16.65)     # emprise du pied en Y
+    axe_y = C["y_axe"]                                # l'axe glisse, il est decale
     palette = {"module": "Composant", "gomme": "Pneu TPU", "moteur": "Moteur", "acier": "Moteur"}
-    stl = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                       "interface-roue-neato", "palier-gauche.stl")
+    stl = os.path.join(HARDWARE, "interface-roue-neato", "palier-gauche.stl")
     for s_, cote in ((1, "gauche"), (-1, "droit")):
+        # Chaque piece du module a son origine sur l'axe de pivot : elle tourne
+        # autour de lui pour l'animation et le controle de course
         for nom, bm, matiere in mod.volumes(P["bras_angle"], axe_y):
             for v in bm.verts:
-                v.co = Vector((v.co.x + piv_x, s_ * (v.co.y + y_mod), v.co.z + piv_z))
+                v.co = Vector((v.co.x, s_ * v.co.y, v.co.z))
             masse = mod.MOD["masse"] if nom == "Carter" else 0.0
-            objet(f"{nom} {cote}", bm, palette[matiere], "Composants", masse)
+            MODULE.append(objet(f"{nom} {cote}", bm, palette[matiere], "Composants", masse,
+                                loc=(piv_x, s_ * y_mod, piv_z)))
         # Le palier vient de son propre script, tel qu'il sera imprime
         if os.path.exists(stl):
             bpy.ops.wm.stl_import(filepath=stl)
@@ -485,12 +492,15 @@ def construire():
                 c.objects.unlink(o)
             collection("Pieces imprimees").objects.link(o)
             OBJETS.append((o, 45.0, "Pieces imprimees"))
-        # Poutres a plat sous le pied : elles posent sur le pont et calent la piece
-        for dy in (-33.85, -17.85, -1.85, 14.15, 30.15):
-            poutre_plat(f"Poutre pied {cote} {dy:+.0f}", piv_x + 38, s_ * (y_mod + dy),
-                        z_pied - POUTRE_E, 3, "X")
-    # Traverse imprimee : elle relie les deux pieds et ferme le chemin d'effort
-    boite("Traverse d'essieu", (24, 2 * (y_mod + face_int - 10.65), 10),
+        # Couronne de poutres a plat sous le pied, sur le pourtour de sa grille :
+        # elle pose sur le pont et cale la piece. Cote droit, le miroir inverse
+        # le sens des poutres selon Y.
+        for k, (x0, y0, n, sens) in enumerate(C["couronne"]):
+            if sens == "Y" and s_ < 0:
+                y0 = y0 + (n - 1) * T
+            poutre_plat(f"Poutre pied {cote} {k}", piv_x + x0, s_ * (y_mod + y0), z_pied - POUTRE_E, n, sens)
+    # Traverse imprimee : elle relie les deux pieds, entre leurs faces interieures
+    boite("Traverse d'essieu", (24, 2 * (y_mod + C["y"][0]) - 0.2, 10),
           (piv_x + 46, 0, z_pied + 5), "Imprime PETG", "Pieces imprimees", 90)
 
     # --- Appuis passifs --------------------------------------------------
@@ -575,7 +585,7 @@ def construire():
 
     # --- Sol ---------------------------------------------------------------
     sol = bm_boite(900, 900, 1, (0, 0, -0.5))
-    objet("Sol", sol, "Sol", "Reperes")
+    objet("Sol", sol, "Sol", "Reperes").hide_select = True   # un clic par en dessous traverse le sol
 
     return H
 
@@ -631,7 +641,141 @@ def controles(H):
         if zmax > H["z_scan"] - 5:
             genants.append(f"{o.name} (sommet {zmax:.1f})")
     lignes.append("occultation du lidar    " + (", ".join(genants) if genants else "aucune, marge 5 mm"))
+
+    # Paliers contre le reste de la maquette, hors poutres sur lesquelles ils posent
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    for p in [o for o, _, _ in OBJETS if o.name.startswith("Palier")]:
+        bp = bvh_monde(p, dg)
+        gene = [o.name for o, _, coll in OBJETS
+                if o.type == "MESH" and coll != "Reperes" and not o.name.startswith(("Palier", "Poutre pied"))
+                and bp.overlap(bvh_monde(o, dg))]
+        lignes.append(f"{p.name.lower():24s}" + (", ".join(gene) if gene else "aucune interference"))
     return lignes
+
+
+def bvh_monde(o, dg):
+    """Arbre de collision de l'objet evalue, en coordonnees du monde."""
+    oe = o.evaluated_get(dg)
+    me = oe.to_mesh()
+    m = o.matrix_world
+    arbre = BVHTree.FromPolygons([m @ v.co for v in me.vertices], [tuple(f.vertices) for f in me.polygons])
+    oe.to_mesh_clear()
+    return arbre
+
+
+def boite_monde(o):
+    _, bb = centre_objet(o)
+    return (Vector([min(v[i] for v in bb) for i in range(3)]), Vector([max(v[i] for v in bb) for i in range(3)]))
+
+
+def se_recouvrent(a, b):
+    return all(a[0][i] <= b[1][i] and b[0][i] <= a[1][i] for i in range(3))
+
+
+# ---------------------------------------------------------------------------
+# Course des modules de roue : controle et animation
+# ---------------------------------------------------------------------------
+
+def tourner(angle):
+    """Met les modules au bras donne, caisse fixe.
+
+    Un bras qui descend tourne en sens direct dans le plan XZ, soit une
+    rotation negative autour de Y.
+    """
+    for o in MODULE:
+        o.rotation_euler[1] = -math.radians(angle - P["bras_angle"])
+    bpy.context.view_layer.update()
+
+
+def touches(fixes, dg):
+    """[(objet fixe, piece du module)] en contact dans la position courante."""
+    out = []
+    for m in MODULE:
+        bm_, boite = bvh_monde(m, dg), boite_monde(m)
+        out += [(o, m) for o, bo, bb in fixes if se_recouvrent(boite, bb) and bm_.overlap(bo)]
+    return out
+
+
+def course(H):
+    """Ce que touchent les modules, de la butee haute a la butee de descente.
+
+    Sur sol plat, la roue est en butee haute : le poids du robot la plaque
+    contre elle et fixe la hauteur de caisse, comme sur tout aspirateur
+    robot. Elle ne fait que descendre, dans un creux ou quand on souleve le
+    robot, jusqu'a la butee de descente. La butee haute est au bras nominal.
+    La caisse reste fixe et le module tourne autour de son pivot ; le sol est
+    exclu, la roue le traverse.
+    """
+    dg = bpy.context.evaluated_depsgraph_get()
+    fixes = [(o, bvh_monde(o, dg), boite_monde(o)) for o, _, coll in OBJETS
+             if o.type == "MESH" and o not in MODULE and coll != "Reperes"]
+    a_min = P["bras_angle"]
+
+    # Au-dessus de la butee haute : ce que la roue toucherait si la butee cedait
+    au_dessus = None
+    for k in range(1, 21):
+        tourner(a_min - k)
+        t = touches(fixes, dg)
+        if t:
+            au_dessus = (k, sorted({o.name for o, _ in t}))
+            break
+
+    # Appui de la butee sur son palier : le bout de la descente
+    appui = None
+    butee = next((o for o in MODULE if o.name == "Butee gauche"), None)
+    palier = next((o for o in OBJETS if o[0].name == "Palier gauche"), (None,))[0]
+    if butee and palier:
+        bp = bvh_monde(palier, dg)
+        a0 = pal.P["bras_angle"] + pal.P["descente_max"] - 1.0
+        for k in range(60):
+            tourner(a0 + k * 0.25)
+            if bp.overlap(bvh_monde(butee, dg)):
+                appui = a0 + k * 0.25
+                break
+    a_max = appui if appui is not None else pal.P["bras_angle"] + pal.P["descente_max"]
+    H["appui"] = a_max
+
+    contacts = {}
+    n = int(math.ceil((a_max - 0.25 - a_min) / 2.5))
+    for i in range(n + 1):
+        a = a_min + (a_max - 0.25 - a_min) * i / n
+        tourner(a)
+        for o, m in touches(fixes, dg):
+            c = contacts.setdefault(o.name, [a, a, set()])
+            c[0], c[1] = min(c[0], a), max(c[1], a)
+            c[2].add(m.name)
+    tourner(P["bras_angle"])
+
+    lignes = [f"course des roues        butee haute {a_min:.0f} deg, butee de descente {a_max:.2f} deg, caisse fixe"
+              + ("" if appui is not None else " (butee jamais en appui)")]
+    if not contacts:
+        lignes.append("  aucun contact")
+    for nom, (a0, a1, pieces) in sorted(contacts.items(), key=lambda c: c[1][0]):
+        lignes.append(f"  {nom} : {', '.join(sorted(pieces))}, de {a0:.1f} a {a1:.1f} deg")
+    lignes.append("au-dessus de la butee   " + (f"contact a {au_dessus[0]} deg plus haut : {', '.join(au_dessus[1])}"
+                                               if au_dessus else "rien a moins de 20 deg"))
+    return lignes
+
+
+def animer(H):
+    """Animation du debattement : de la butee haute a la butee de descente, puis retour.
+
+    Les reperes de la ligne de temps portent l'angle du bras.
+    """
+    a0, a_max = P["bras_angle"], H["appui"]
+    cles = [(1, a0, "butee haute"), (60, a_max, "butee de descente"), (75, a_max, None), (120, a0, None)]
+    for o in MODULE:
+        for f, a, _ in cles:
+            o.rotation_euler[1] = -math.radians(a - a0)
+            o.keyframe_insert("rotation_euler", index=1, frame=f)
+    s = bpy.context.scene
+    s.frame_start, s.frame_end = 1, 120
+    s.timeline_markers.clear()
+    for f, a, nom in cles:
+        if nom:
+            s.timeline_markers.new(f"{nom} {a:.1f} deg", frame=f)
+    s.frame_set(1)
 
 
 # ---------------------------------------------------------------------------
@@ -692,6 +836,13 @@ def rendre(dossier, H):
         bpy.ops.render.render(write_still=True)
     for o in haut:
         o.hide_render = False
+    # Profil roue en butee de descente, pour montrer le debattement
+    et_haut.hide_render = et_bas.hide_render = True
+    s.frame_set(60)
+    s.camera = vues["cote"]
+    s.render.filepath = os.path.join(dossier, "cote-descente.png")
+    bpy.ops.render.render(write_still=True)
+    s.frame_set(1)
     s.camera = vues["iso"]
 
 
@@ -718,12 +869,19 @@ def main():
     H = construire()
     etiquettes(H)
     rapport = controles(H)
+    rapport += course(H)
+    animer(H)
 
-    ici = os.path.dirname(os.path.abspath(__file__))
-    rendre(os.path.join(ici, "rendus"), H)
-
-    # Vue 3D ouverte sur la vue iso quand on ouvre le .blend
-    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ici, "maquette.blend"))
+    # Sans interface : rendus et .blend. Dans une fenetre ouverte, la scene
+    # se reconstruit seule, sans toucher a la vue en cours.
+    if bpy.app.background:
+        ici = os.path.dirname(os.path.abspath(__file__))
+        rendre(os.path.join(ici, "rendus"), H)
+        # Vue 3D ouverte sur la vue iso quand on ouvre le .blend
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ici, "maquette.blend"))
+    else:
+        for o in bpy.context.selected_objects:
+            o.select_set(False)
 
     print("\n=== maquette aspimov v0 ===")
     for l in rapport:

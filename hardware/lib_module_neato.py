@@ -114,12 +114,6 @@ def enveloppe(cercles, pas=12):
     return demi(pts)[:-1] + demi(pts[::-1])[:-1]
 
 
-def bm_barre(r0, r1, angle, demi_ep, y0, y1, bm=None):
-    """Barre entre deux rayons le long d'une direction, arrondie aux deux bouts."""
-    return bm_prisme_y(enveloppe([(r * math.cos(angle), r * math.sin(angle), demi_ep)
-                                  for r in (r0, r1)]), y0, y1, bm)
-
-
 # ---------------------------------------------------------------------------
 # Geometrie du module
 # ---------------------------------------------------------------------------
@@ -150,6 +144,44 @@ def bande(d0, d1):
     return demi - d1, demi - d0
 
 
+def silhouettes(bras_angle):
+    """Pieces du module voisines du pivot : [(nom, cercles, (y0, y1), matiere)].
+
+    Chaque piece est l'extrusion selon Y de l'enveloppe convexe de ses cercles
+    (x, z, rayon). La maquette en tire les volumes, le palier son degagement :
+    il balaie ces cercles sur toute la course du bras.
+    """
+    R = reperes(bras_angle)
+    xr, zr = R["roue"]
+    xm, zm = R["moteur"]
+    demi = MOD["tube_l"] / 2
+    ym = demi + MOD["moteur_depasse"]
+    xn = (MOD["carter_r"] + 9.0) * math.cos(R["bras"])
+    zn = (MOD["carter_r"] + 9.0) * math.sin(R["bras"])
+
+    def rayon(r, angle, ep):
+        return (r * math.cos(angle), r * math.sin(angle), ep)
+
+    return [
+        # Carter d'engrenages : il part en arriere du pivot, a la distance relevee
+        ("Carter", [(xn, zn, 9.0), (xr, zr, 31.0)], bande(*MOD["carter_y"]), "module"),
+        # Corps central : relie le tube au moyeu, entre le tube et la roue
+        ("Corps", [(0, 0, 9.0), (xr, zr, 14.0)], bande(MOD["tube_l"], MOD["roue_y"][0]), "module"),
+        # Bloc moteur : son flasque reste dans la largeur du tube, seul le moteur deborde
+        ("Flasque moteur", [(0, 0, 10.0), (xm, zm, MOD["moteur_d"] / 2 + 1.5)], bande(0.0, MOD["tube_l"]),
+         "module"),
+        ("Moteur", [(xm, zm, MOD["moteur_d"] / 2)], (ym - MOD["moteur_l"], ym), "moteur"),
+        ("Tube de pivot", [(0, 0, MOD["tube_d"] / 2)], (-demi, demi), "module"),
+        # Levier du ressort, cote carter : sa racine entoure l'axe, qui le traverse
+        ("Levier du ressort", [(0, 0, 5.0), rayon(6.0, R["levier"], 4.0), rayon(MOD["levier_r"], R["levier"], 4.0)],
+         bande(*MOD["levier_y"]), "module"),
+        ("Boucle du ressort", [(*R["ressort"], MOD["ressort_tube_d"] / 2)], bande(*MOD["levier_y"]), "module"),
+        # Butee de descente, cote roue, qui porte aussi la sortie des fils
+        ("Butee", [rayon(6.0, R["butee_angle"], 4.5), rayon(MOD["butee_r"], R["butee_angle"], 4.5)],
+         bande(*MOD["butee_y"]), "module"),
+    ]
+
+
 def volumes(bras_angle, axe_y=0.0):
     """Volumes du module : [(nom, bmesh, matiere)].
 
@@ -158,27 +190,15 @@ def volumes(bras_angle, axe_y=0.0):
     """
     R = reperes(bras_angle)
     xr, zr = R["roue"]
-    xm, zm = R["moteur"]
-    demi = MOD["tube_l"] / 2
     out = []
 
-    # Carter d'engrenages : il part en arriere du pivot, a la distance relevee
-    y0, y1 = bande(*MOD["carter_y"])
-    xn = (MOD["carter_r"] + 9.0) * math.cos(R["bras"])
-    zn = (MOD["carter_r"] + 9.0) * math.sin(R["bras"])
-    out.append(("Carter", bm_prisme_y(enveloppe([(xn, zn, 9.0), (xr, zr, 31.0)]), y0, y1), "module"))
-
-    # Corps central : relie le tube au moyeu, entre le tube et la roue
-    y0, y1 = bande(MOD["tube_l"], MOD["roue_y"][0])
-    out.append(("Corps", bm_prisme_y(enveloppe([(0, 0, 9.0), (xr, zr, 14.0)]), y0, y1), "module"))
-
-    # Bloc moteur : son flasque reste dans la largeur du tube, seul le moteur deborde
-    y0, y1 = bande(0.0, MOD["tube_l"])
-    out.append(("Flasque moteur",
-                bm_prisme_y(enveloppe([(0, 0, 10.0), (xm, zm, MOD["moteur_d"] / 2 + 1.5)]), y0, y1), "module"))
-    ym = demi + MOD["moteur_depasse"]
-    out.append(("Moteur", bm_cylindre(MOD["moteur_d"] / 2, MOD["moteur_l"],
-                                      (xm, ym - MOD["moteur_l"] / 2, zm), "Y"), "moteur"))
+    for nom, cercles, (y0, y1), matiere in silhouettes(bras_angle):
+        if len(cercles) == 1:
+            x, z, r = cercles[0]
+            bm = bm_cylindre(r, abs(y1 - y0), (x, (y0 + y1) / 2, z), "Y")
+        else:
+            bm = bm_prisme_y(enveloppe(cercles), y0, y1)
+        out.append((nom, bm, matiere))
 
     # Roue : jante et bande a crampons
     y0, y1 = bande(*MOD["roue_y"])
@@ -199,20 +219,8 @@ def volumes(bras_angle, axe_y=0.0):
                zr + max(-m_, min(m_, r_ * math.sin(math.radians(t))))) for t in range(0, 360, 10)]
     out.append(("Arbre de roue", bm_prisme_y(profil, y0 - 6, y1 + 2), "acier"))
 
-    # Tube de pivot et axe acier
-    out.append(("Tube de pivot", bm_cylindre(MOD["tube_d"] / 2, MOD["tube_l"], (0, 0, 0), "Y", 32), "module"))
+    # Axe acier, qui glisse dans le tube
     out.append(("Axe acier", bm_cylindre(MOD["axe_d"] / 2, MOD["axe_l"], (0, axe_y, 0), "Y"), "acier"))
-
-    # Levier du ressort et sa boucle, cote carter
-    y0, y1 = bande(*MOD["levier_y"])
-    xs, zs = R["ressort"]
-    out.append(("Levier du ressort", bm_barre(6.0, MOD["levier_r"], R["levier"], 4.0, y0, y1), "module"))
-    out.append(("Boucle du ressort", bm_cylindre(MOD["ressort_tube_d"] / 2, y1 - y0,
-                                                 (xs, (y0 + y1) / 2, zs), "Y", 24), "module"))
-
-    # Butee de descente, cote roue, qui porte aussi la sortie des fils
-    y0, y1 = bande(*MOD["butee_y"])
-    out.append(("Butee", bm_barre(6.0, MOD["butee_r"], R["butee_angle"], 4.5, y0, y1), "module"))
     return out
 
 
