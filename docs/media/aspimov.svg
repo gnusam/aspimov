@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 380" role="img" aria-labelledby="t d">
+  <title id="t">aspimov : un robot qui s'arrête tout seul, un projet qui se construit ensemble</title>
+  <desc id="d">Animation : le robot détecte un obstacle, ses réflexes à bord le stoppent, puis il le contourne. En dessous, la boucle du projet communautaire : lire, reproduire, améliorer, partager.</desc>
+  <style>
+    text { font-family: "DejaVu Sans", Verdana, sans-serif; }
+    .cap { font-size: 15px; fill: #1f2933; }
+    .small { font-size: 13px; fill: #52606d; }
+    .node { font-size: 14px; fill: #1f4e79; font-weight: bold; }
+  </style>
+  <rect width="900" height="380" rx="14" fill="#f7f9fb" stroke="#d5dde5"/>
+
+  <!-- scène -->
+  <text x="30" y="40" class="cap" font-weight="bold">Les réflexes tournent à bord, sans wifi</text>
+  <line x1="30" y1="232" x2="870" y2="232" stroke="#9aa5b1" stroke-width="2"/>
+  <!-- obstacle : une chaussette -->
+  <g>
+    <rect x="540" y="204" width="46" height="28" rx="9" fill="#c0504d"/>
+    <rect x="552" y="190" width="22" height="20" rx="6" fill="#c0504d"/>
+    <text x="563" y="256" text-anchor="middle" class="small">chaussette</text>
+  </g>
+  <!-- alerte -->
+  <g opacity="0">
+    <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.40;0.45;0.60;0.65;1" dur="10s" repeatCount="indefinite"/>
+    <rect x="330" y="82" width="250" height="34" rx="8" fill="#1f4e79"/>
+    <text x="455" y="104" text-anchor="middle" font-size="14" fill="#ffffff">obstacle vu : arrêt décidé à bord</text>
+  </g>
+  <!-- robot -->
+  <g>
+    <animateMotion dur="10s" repeatCount="indefinite" rotate="0" calcMode="linear" keyPoints="0;0.457;0.457;1" keyTimes="0;0.45;0.62;1"
+      path="M60,210 L430,210 C470,210 480,150 560,150 C640,150 650,210 700,210 L840,210"/>
+    <!-- balayage lidar -->
+    <g transform="translate(0,-20)">
+      <path d="M0,0 L70,-26 A75,75 0 0 1 70,26 Z" fill="#1f4e79" opacity="0.18">
+        <animateTransform attributeName="transform" type="rotate" values="-35;35;-35" dur="2.4s" repeatCount="indefinite"/>
+      </path>
+    </g>
+    <rect x="-30" y="-20" width="60" height="28" rx="10" fill="#1f4e79"/>
+    <circle cx="14" cy="-12" r="4" fill="#f7f9fb"/>
+    <circle cx="-16" cy="12" r="11" fill="#323f4b"/><circle cx="16" cy="12" r="11" fill="#323f4b"/>
+    <circle cx="-16" cy="12" r="4" fill="#9aa5b1"/><circle cx="16" cy="12" r="4" fill="#9aa5b1"/>
+  </g>
+
+  <!-- boucle communautaire -->
+  <text x="30" y="296" class="cap" font-weight="bold">Un projet ouvert, fait pour être repris</text>
+  <g>
+    <path id="boucle" d="M120,334 L330,334 L540,334 L750,334" stroke="#9aa5b1" stroke-width="2" fill="none" stroke-dasharray="4 5"/>
+    <g>
+      <circle cx="120" cy="334" r="9" fill="#1f4e79"/><circle cx="330" cy="334" r="9" fill="#1f4e79"/>
+      <circle cx="540" cy="334" r="9" fill="#1f4e79"/><circle cx="750" cy="334" r="9" fill="#1f4e79"/>
+    </g>
+    <text x="120" y="362" text-anchor="middle" class="node">Lire</text>
+    <text x="330" y="362" text-anchor="middle" class="node">Reproduire</text>
+    <text x="540" y="362" text-anchor="middle" class="node">Améliorer</text>
+    <text x="750" y="362" text-anchor="middle" class="node">Partager</text>
+    <circle r="6" fill="#e0a526">
+      <animateMotion dur="6s" repeatCount="indefinite" path="M120,334 L750,334"/>
+    </circle>
+    <circle cx="120" cy="334" r="9" fill="none" stroke="#e0a526" stroke-width="2" opacity="0">
+      <animate attributeName="r" values="9;22" dur="6s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0.9;0" dur="6s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="750" cy="334" r="9" fill="none" stroke="#e0a526" stroke-width="2" opacity="0">
+      <animate attributeName="r" values="9;9;22" keyTimes="0;0.9;1" dur="6s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0;0;0.9;0" keyTimes="0;0.88;0.9;1" dur="6s" repeatCount="indefinite"/>
+    </circle>
+  </g>
+</svg>

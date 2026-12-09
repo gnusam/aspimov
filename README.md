@@ -1,5 +1,7 @@
 # aspimov
 
+![aspimov : le robot s'arrête tout seul devant un obstacle, et le projet se construit en boucle : lire, reproduire, améliorer, partager](docs/media/aspimov.svg)
+
 Une plateforme robotique d'intérieur, libre, qui ne se plante pas.
 
 Le nom dit les deux moitiés du projet : un aspirateur, et les robots d'Asimov. La seconde référence n'est pas qu'un clin d'œil. Ce robot est construit autour d'une couche de réflexes qu'il applique lui-même, en local, et qui tient même quand le cerveau n'est pas joignable.
