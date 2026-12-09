@@ -172,8 +172,11 @@ def silhouettes(bras_angle):
          "module"),
         ("Moteur", [(xm, zm, MOD["moteur_d"] / 2)], (ym - MOD["moteur_l"], ym), "moteur"),
         ("Tube de pivot", [(0, 0, MOD["tube_d"] / 2)], (-demi, demi), "module"),
-        # Levier du ressort, cote carter : sa racine entoure l'axe, qui le traverse
-        ("Levier du ressort", [(0, 0, 5.0), rayon(6.0, R["levier"], 4.0), rayon(MOD["levier_r"], R["levier"], 4.0)],
+        # Levier du ressort, cote carter. Sa racine n'entoure PAS l'axe : une
+        # racine supposee autour de l'axe a creuse, a l'essai du 2026-10-05, une
+        # poche ou le tube glissait de 10 mm. La flasque doit guider le bout du tube :
+        # le bras est pris a partir de 11 mm de l'axe (suppose), au-dela du tube.
+        ("Levier du ressort", [rayon(11.0, R["levier"], 4.0), rayon(MOD["levier_r"], R["levier"], 4.0)],
          bande(*MOD["levier_y"]), "module"),
         ("Boucle du ressort", [(*R["ressort"], MOD["ressort_tube_d"] / 2)], bande(*MOD["levier_y"]), "module"),
         # Butee de descente, cote roue, qui porte aussi la sortie des fils

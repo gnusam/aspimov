@@ -14,8 +14,8 @@ au milieu du tube du module ; le dessous du pied est a Z = -hauteur_pied.
 Le palier est un bloc cale sur la grille Technic du robot, au pas de 8 mm
 dans les trois directions :
 
-    dessus      en escalier, marches de 8 mm, trous de goujon verticaux :
-                on construit dessus
+    dessus      en escalier, marches de 8 mm, tenons LEGO : on construit
+                dessus comme sur une brique
     flancs      trous de goujon horizontaux, comme une poutre Technic :
                 renforts par la tranche
     pied        trous de goujon verticaux, pose sur des poutres a plat
@@ -62,12 +62,22 @@ P = {
     "levier_y": mod.MOD["levier_y"],
     "bras_l": mod.MOD["bras_l"],
     "bras_angle": 30.0,         # sous l'horizontale, au nominal (D7)
-    "descente_max": 15.0,       # debattement vers le bas avant que la butee appuie
+    "descente_max": 20.0,       # debattement vers le bas avant que la butee appuie ; 15 au depart,
+                                # le 05/10 : la butee doit pouvoir « remonter un peu plus haut »
+    "passe_cable": (26.5, 33.5, 14.0),  # fente pour le cable du moteur, au-dessus du bout de la butee
+                                # (bras de sortie des fils) : X de debut et de fin, longueur selon Y
+                                # (le connecteur passe a plat) ; elle traverse le toit jusqu'au dessus
+                                # du plateau, loin de l'axe
     "angle_min": 10.0,          # bras le plus releve, roue rentree (bas de la plage de D7)
 
     # Jeux d'impression, a regler une fois sur l'imprimante puis a garder
     "jeu_axe": 0.2,             # au diametre ; l'alesage se reprend au foret de 4,1
-    "jeu_goujon": 0.15,         # au diametre des trous Technic
+    "jeu_goujon": 0.15,         # au diametre des trous Technic horizontaux a l'impression (en goutte)
+    "jeu_goujon_vertical": 0.35,  # au diametre des trous verticaux a l'impression (flancs, bouchon) :
+                                # a 0,15 les goujons n'entraient pas dans les flancs (essai du 06/10) ;
+                                # valeur provisoire, a caler sur l'eprouvette
+    "tenon_d": 4.8,             # diametre des tenons du dessus (LEGO : 4,8), a caler sur l'eprouvette
+    "tenon_h": 1.7,             # hauteur des tenons (LEGO : 1,7)
     "jeu_lateral": 0.5,         # de chaque cote des pieces du module, selon Y
     "jeu_module": 1.0,          # autour des pieces du module, sur toute leur course
     "jeu_butee": 0.3,           # la butee appuie a peine au-dela de descente_max
@@ -88,9 +98,18 @@ P = {
     "portee_min": 4.0,          # portee minimale de l'axe dans chaque flasque
     "bouchon_prof": 8.0,        # demi-goujon Technic (2780), collerette lamee a la face
     "trou_prof": 8.2,           # profondeur des trous de goujon
+    "dessus": "tenons",         # « tenons » ou « trous » ; le 06/10 : comme les Legos, des trous
+                                # dessous et des bosses dessus
     "paroi_min": 1.0,           # matiere minimale autour d'un trou de goujon
     "peripherie": True,         # flancs et dessous : ne percer que leur pourtour ; chaque trou
                                 # coute ses perimetres a chaque couche, ~1,4 min d'impression
+    "lamage": False,            # pas de lamage aux trous de la grille : les poutres Technic ont
+                                # le leur pour la collerette, et celui d'une face posee sur le
+                                # plateau se remplit de support (trous bouches, essai du 04/10)
+    "haut_impression": (0.0, 0.0, 1.0),  # pied sur le plateau (06/10 : tenons verticaux, caisson
+                                # ouvert vers le plateau) ; les trous perpendiculaires a cette
+                                # direction prennent une goutte pointee vers le haut, ceux qui
+                                # montent depuis le plateau un fond conique
 
     # Pour le controle de pression de contact
     "masse_robot": 5000.0,      # g, masse cible de D7
@@ -140,28 +159,57 @@ def bm_prisme_y(profil_xz, y0, y1, bm=None):
     return bm
 
 
-def bm_trou(face, sens, prof, bm=None, segments=32):
-    """Trou de goujon lame : collerette a la face, puis le trou sur prof.
+def bm_trou(face, sens, prof, bm=None, segments=32, lamage=True, haut=None):
+    """Trou de goujon, lame ou non : collerette a la face, puis le trou sur prof.
 
     face est le centre du trou sur la face, sens le vecteur unitaire qui
-    entre dans la matiere.
+    entre dans la matiere. Si haut est donne et perpendiculaire au trou,
+    la section devient une goutte pointee vers lui : flancs a 45 degres
+    jusqu'a la pointe, sans pont plat, donc rien a soutenir meme quand les
+    ponts sont soutenus (une goutte tronquee recevait un support). Parallele
+    a haut, le trou est vertical a l'impression : il sort plus serre et
+    prend jeu_goujon_vertical.
     """
     bm = bm or bmesh.new()
     a = Vector(sens).normalized()
     u = a.orthogonal().normalized()
     v = a.cross(u)
-    rt, rl = (GOUJON_D + P["jeu_goujon"]) / 2, COLLERETTE_D / 2
+    t0, goutte, vertical = 0.0, False, False
+    if haut is not None:
+        h = Vector(haut) - a * Vector(haut).dot(a)
+        if h.length > 0.5:
+            t0, goutte = math.atan2(h.dot(v), h.dot(u)), True
+        else:
+            vertical = True
+    jeu = P["jeu_goujon_vertical"] if vertical else P["jeu_goujon"]
+    rt, rl = (GOUJON_D + jeu) / 2, COLLERETTE_D / 2
+
+    def rayon(r, t):
+        if not goutte:
+            return r
+        d = abs((t - t0 + math.pi) % (2 * math.pi) - math.pi)
+        return r / math.cos(d - math.pi / 4) if d < math.pi / 4 else r
+
+    etages = ((-1.0, rl), (COLLERETTE_H, rl), (COLLERETTE_H, rt), (prof, rt)) if lamage else ((-1.0, rt), (prof, rt))
     anneaux = []
-    for d, r in ((-1.0, rl), (COLLERETTE_H, rl), (COLLERETTE_H, rt), (prof, rt)):
+    for d, r in etages:
         c = Vector(face) + a * d
-        anneaux.append([bm.verts.new(c + (u * math.cos(t) + v * math.sin(t)) * r)
-                        for t in (2 * math.pi * i / segments for i in range(segments))])
+        anneaux.append([bm.verts.new(c + (u * math.cos(t) + v * math.sin(t)) * rayon(r, t))
+                        for t in (t0 + 2 * math.pi * i / segments for i in range(segments))])
     bm.faces.new(anneaux[0][::-1])
     for A, B in zip(anneaux, anneaux[1:]):
         for i in range(segments):
             j = (i + 1) % segments
             bm.faces.new((A[i], A[j], B[j], B[i]))
-    bm.faces.new(anneaux[-1])
+    if vertical and a.dot(Vector(haut)) > 0.5:
+        # trou qui monte depuis une face basse : fond conique a 45 degres, qui
+        # s'imprime sans pont, donc sans support quand les ponts sont soutenus
+        pointe = bm.verts.new(Vector(face) + a * (prof + rt))
+        A = anneaux[-1]
+        for i in range(segments):
+            bm.faces.new((A[i], A[(i + 1) % segments], pointe))
+    else:
+        bm.faces.new(anneaux[-1])
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     return bm
 
@@ -310,11 +358,13 @@ def degagement(C):
 
 
 def caisson(C):
-    """Vide entre les flasques, devant l'axe, sous la face d'arret de la butee.
+    """Vide devant l'axe, sous la face d'arret de la butee, sur la longueur du tube.
 
-    Il prend toute la largeur entre les flasques : la position de la butee
-    selon Y est encore une hypothese (cote 21), et le levier, le ressort et
-    les fils y passent. Son plafond est le haut du balayage de la butee, si
+    Il s'arrete aux deux bouts du tube, a jeu_lateral pres : les faces qui le
+    bordent guident le module le long de l'axe. Pousse jusqu'a la flasque
+    interieure, il creusait autour de l'axe une poche ou le tube glissait de
+    10 mm (essai du 2026-10-05). Le levier, au-dela du bout du tube, n'a que
+    son propre degagement. Le plafond est le haut du balayage de la butee, si
     bien que la butee porte sur toute sa longueur en fin de descente.
     """
     a1 = P["bras_angle"] + P["descente_max"]
@@ -326,7 +376,8 @@ def caisson(C):
     bz = mod.reperes(a1)["butee"][1]
     bas = C["zb"] - 20.0
     cercles += [(P["pied_x"], bz, 0.01), (P["pied_x"], bas, 0.01), (0.0, bas, 0.01)]
-    return bm_prisme_y(mod.enveloppe(cercles, 6), C["face_int"], C["face_ext"])
+    demi = P["module_largeur"] / 2 + P["jeu_lateral"]
+    return bm_prisme_y(mod.enveloppe(cercles, 6), -demi, demi)
 
 
 def choisir_trous(palier, C):
@@ -338,7 +389,7 @@ def choisir_trous(palier, C):
     """
     bvh = bvh_objet(palier)
     (x0, x1), (y0, y1), zb = C["x"], C["y"], C["zb"]
-    r = (GOUJON_D + P["jeu_goujon"]) / 2
+    r = (GOUJON_D + max(P["jeu_goujon"], P["jeu_goujon_vertical"])) / 2
     e, prof = P["paroi_min"], P["trou_prof"]
     Z, Y = Vector((0, 0, 1)), Vector((0, 1, 0))
     candidats = []
@@ -348,29 +399,64 @@ def choisir_trous(palier, C):
     for x in C["colonnes"]:
         for z in C["noeuds_z"]:
             candidats += [("flanc int", Vector((x, y0, z)), Y), ("flanc ext", Vector((x, y1, z)), -Y)]
-    for x, z in zip(C["colonnes"], C["niveaux"]):
-        candidats += [("dessus", Vector((x, y, z)), -Z) for y in C["rangs"]]
+    if P["dessus"] == "trous":
+        for x, z in zip(C["colonnes"], C["niveaux"]):
+            candidats += [("dessus", Vector((x, y, z)), -Z) for y in C["rangs"]]
 
     def cylindre(p, d, r_, l0, l1):
         a, b = p + d * l0, p + d * l1
         axe = "XYZ"[max(range(3), key=lambda i: abs(d[i]))]
         return bm_cylindre(r_, (b - a).length, (a + b) / 2, axe, 24)
 
+    haut = Vector(P["haut_impression"])
     retenus, gaines = [], []
     for genre, p, d in candidats:
-        bm = cylindre(p, d, r + e, 0.4, prof + e)
-        centre = p + d * (0.4 + prof + e) / 2
+        # un trou qui monte a l'impression finit en cone : il lui faut r de plus
+        fond = prof + (r if d.dot(haut) > 0.99 else 0.0)
+        bm = cylindre(p, d, r + e, 0.4, fond + e)
+        centre = p + d * (0.4 + fond + e) / 2
         if bvh.overlap(bvh_bm(bm)):
+            continue
+        # un trou horizontal a l'impression est une goutte : sa pointe monte a
+        # r x 1,41 et doit garder paroi_min sous la face du dessus
+        if abs(d.dot(haut)) < 0.01 and bvh.overlap(bvh_bm(cylindre(p + haut * (r * math.sqrt(2) - 0.4), d,
+                                                                    0.4 + e, 0.4, fond + e))):
             continue
         loc, nor, _, _ = bvh.find_nearest(centre)
         if (loc - centre).dot(nor) <= 0:
             continue
-        gaine = bvh_bm(cylindre(p, d, r + e / 2, 0.0, prof + e / 2))
+        gaine = bvh_bm(cylindre(p, d, r + e / 2, 0.0, fond + e / 2))
         if any((q - p).length < 2 * prof and gaine.overlap(g) for q, g in gaines):
             continue
         retenus.append((genre, p, d))
         gaines.append((p, gaine))
     return peripherie(retenus, C) if P["peripherie"] else retenus
+
+
+def choisir_tenons(palier, C):
+    """Tenons LEGO sur les noeuds du dessus dont l'embase pose a plat sur la marche.
+
+    Un tenon est garde si des rayons verticaux, tires sur une couronne a
+    0,5 mm au-dela de son embase, tombent tous sur la face de sa marche :
+    il ne deborde ni d'une arete, ni sur la fente du cable.
+    """
+    bvh = bvh_objet(palier)
+    r = P["tenon_d"] / 2 + 0.5
+    tenons = []
+    for x, z in zip(C["colonnes"], C["niveaux"]):
+        for y in C["rangs"]:
+            points = [Vector((x, y, z + 1.0))] + [
+                Vector((x + r * math.cos(2 * math.pi * k / 16), y + r * math.sin(2 * math.pi * k / 16), z + 1.0))
+                for k in range(16)]
+            ok = True
+            for q in points:
+                loc, _, _, _ = bvh.ray_cast(q, Vector((0, 0, -1)), 2.0)
+                if loc is None or abs(loc.z - z) > 0.01:
+                    ok = False
+                    break
+            if ok:
+                tenons.append(Vector((x, y, z)))
+    return tenons
 
 
 def peripherie(trous, C):
@@ -416,25 +502,63 @@ def construire(C):
         booleen(palier, objet(f"Degagement {nom}", bm, outil, False), "DIFFERENCE")
     booleen(palier, objet("Caisson", caisson(C), outil, False), "DIFFERENCE")
 
+    # Passe-cable : le cable du moteur sort par le bout de la butee ; une fente
+    # au-dessus le mene jusqu'au dessus du plateau, sans passer pres de l'axe
+    C["passe_cable"] = None
+    if P["passe_cable"]:
+        xa, xb, larg = P["passe_cable"]
+        yb0, yb1 = sorted(mod.bande(*mod.MOD["butee_y"]))
+        # centree sur la bande de la butee, sans entamer la flasque exterieure
+        yc = min((yb0 + yb1) / 2, P["module_largeur"] / 2 + P["jeu_lateral"] - larg / 2)
+        haut = max(C["niveaux"]) + 1.0
+        booleen(palier, objet("Passe-cable", bm_boite(xb - xa, larg, haut + 12.0,
+                                                      ((xa + xb) / 2, yc, (haut - 12.0) / 2)), outil, False),
+                "DIFFERENCE")
+        C["passe_cable"] = (xa, xb, yc - larg / 2, yc + larg / 2)
+
     # Alesage : borgne cote interieur, debouchant cote roue
+    # Horizontal a l'impression (pied sur le plateau), il est en goutte pointee
+    # vers le haut, sinon le trancheur remplit sa voute de support : l'axe, que
+    # la roue pousse vers le haut, porte alors sur deux flancs a 45 degres, en ve
     d = P["axe_d"] + P["jeu_axe"]
     ya = C["face_int"] - C["portee"] - 0.5
     yb = y1 + 1.0
-    booleen(palier, objet("Alesage", bm_cylindre(d / 2, yb - ya, (0, (ya + yb) / 2, 0), "Y"), outil, False),
-            "DIFFERENCE")
+    haut = Vector(P["haut_impression"])
+    if abs(haut.y) < 0.01:
+        t0 = math.atan2(haut.z, haut.x)
+        profil = []
+        for i in range(48):
+            t = t0 + 2 * math.pi * i / 48
+            e = abs((t - t0 + math.pi) % (2 * math.pi) - math.pi)
+            r = d / 2 / math.cos(e - math.pi / 4) if e < math.pi / 4 else d / 2
+            profil.append((r * math.cos(t), r * math.sin(t)))
+        bm_alesage = bm_prisme_y(profil, ya, yb)
+    else:
+        bm_alesage = bm_cylindre(d / 2, yb - ya, (0, (ya + yb) / 2, 0), "Y")
+    booleen(palier, objet("Alesage", bm_alesage, outil, False), "DIFFERENCE")
     # Bouchon : trou de goujon Technic dans le prolongement de l'alesage ; le
     # goujon enfonce bute contre le bout de l'axe
-    booleen(palier, objet("Bouchon", bm_trou((0, y1, 0), (0, -1, 0), P["bouchon_prof"]), outil, False),
+    booleen(palier, objet("Bouchon", bm_trou((0, y1, 0), (0, -1, 0), P["bouchon_prof"],
+                                             haut=P["haut_impression"]), outil, False),
             "DIFFERENCE")
 
     # Trous de la grille, en une seule operation
     trous = choisir_trous(palier, C)
     bm = bmesh.new()
     for _, p, d in trous:
-        bm_trou(p, d, P["trou_prof"], bm)
+        bm_trou(p, d, P["trou_prof"], bm, lamage=P["lamage"], haut=P["haut_impression"])
     booleen(palier, objet("Trous de goujon", bm, outil, False), "DIFFERENCE")
     C["trous"] = trous
     C["trous_pied"] = [(p.x, p.y) for genre, p, _ in trous if genre == "pied"]
+
+    # Tenons du dessus, en une seule operation ; ils plongent de 0,3 mm dans la marche
+    C["tenons"] = choisir_tenons(palier, C) if P["dessus"] == "tenons" else []
+    if C["tenons"]:
+        bm = bmesh.new()
+        h = P["tenon_h"] + 0.3
+        for t in C["tenons"]:
+            bm_cylindre(P["tenon_d"] / 2, h, (t.x, t.y, t.z + P["tenon_h"] - h / 2), "Z", 48, bm)
+        booleen(palier, objet("Tenons", bm, petg, False), "UNION")
     return palier
 
 
@@ -454,6 +578,21 @@ def controle(palier, C):
             contacts[round(a, 1)] = c
     appui = next((a1 + k * 0.25 for k in range(41) if "Butee" in touche(a1 + k * 0.25)), None)
     C["contacts"], C["appui"] = contacts, appui
+
+    # Guidage du module le long de l'axe : depuis chaque bout du tube, des rayons
+    # sur une couronne autour de l'axe doivent trouver la face a jeu_lateral
+    pe = palier.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    demi = P["module_largeur"] / 2
+    C["guidage"] = {}
+    for cote, s in (("interieur", -1), ("exterieur", 1)):
+        jeux = []
+        for r in (3.0, 4.0, 4.8):
+            for k in range(24):
+                a = 2 * math.pi * k / 24
+                ok, loc, _, _ = pe.ray_cast(Vector((r * math.cos(a), s * (demi - 0.5), r * math.sin(a))),
+                                            Vector((0, s, 0)))
+                jeux.append(abs(loc.y) - demi if ok else 99.0)
+        C["guidage"][cote] = (min(jeux), max(jeux))
     me = palier.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
     bm = bmesh.new()
     bm.from_mesh(me)
@@ -559,6 +698,8 @@ def rendre(dossier):
 def rapport(C):
     f = P["masse_robot"] / 1000 * 9.81 / 2 * P["facteur_choc"]
     p = f / 2 / (P["axe_d"] * C["portee"])
+    if abs(P["haut_impression"][1]) < 0.01:
+        p *= math.sqrt(2)            # alesage en goutte : l'axe porte en ve, sur deux flancs a 45 degres
     (x0, x1), (y0, y1) = C["x"], C["y"]
     compte = {g: sum(1 for t in C["trous"] if t[0] == g) for g in ("dessus", "flanc int", "flanc ext", "pied")}
     a1 = P["bras_angle"] + P["descente_max"]
@@ -572,9 +713,15 @@ def rapport(C):
         f"ecart entre flasques     {C['ecart']:.1f} mm, axe decale de {-C['y_axe']:.2f} mm vers le carter",
         f"portee de l'axe          {C['portee']:.2f} mm par flasque, fond borgne {C['fond']:.2f} mm",
         f"trous de goujon          dessus {compte['dessus']}, flancs {compte['flanc int']} + "
-        f"{compte['flanc ext']}, pied {compte['pied']}",
+        f"{compte['flanc ext']}, pied {compte['pied']} ; diametre {GOUJON_D + P['jeu_goujon']:.2f} en goutte, "
+        f"{GOUJON_D + P['jeu_goujon_vertical']:.2f} vertical a l'impression",
+        f"tenons du dessus         {len(C['tenons'])}, diametre {P['tenon_d']:.2f}, hauteur {P['tenon_h']:.1f} mm",
         f"contacts sur la course   {contacts} (de {P['angle_min']:.0f} a {a1:.0f} deg)",
         f"butee de descente        porte a {appui}, roue descendue de {descente:.1f} mm a {a1:.0f} deg",
+        "guidage du tube          " + ", ".join(f"{c} {j0:.2f} a {j1:.2f} mm"
+                                                for c, (j0, j1) in C["guidage"].items()),
+        "passe-cable              " + ("fente X {:.0f} a {:.0f}, Y {:.1f} a {:.1f} mm, du caisson au dessus du plateau"
+                                       .format(*C["passe_cable"]) if C["passe_cable"] else "aucun"),
         f"montage LEGO             couronne de poutres Technic sous le pied ({C['lego'][0]} trous), "
         f"{C['lego'][1]} goujons 2780 de positionnement",
         f"volume                   {C['volume']:.1f} cm3, soit {C['volume'] * 1.27:.0f} g de PETG plein",

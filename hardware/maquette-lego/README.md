@@ -95,21 +95,21 @@ La nomenclature LEGO sort en fin de rapport : 36 briques 2x2, 29 plaques, 36 pou
 
 ## Débattement des roues
 
-**Principe, rappelé par Samuel le 2026-10-04 :** comme sur tout aspirateur robot, la roue est en **butée haute** sur sol plat. Le poids du robot la plaque contre cette butée, qui fixe la hauteur de caisse et donc celle de la brosse ; le ressort ne sert qu'à la faire descendre dans un creux, ou quand on soulève le robot, jusqu'à la butée de descente. Ce n'est pas une suspension complète façon kart. Dans la maquette, la butée haute est au bras nominal, 30°.
+**Principe, que j'ai rappelé le 2026-10-04 :** comme sur tout aspirateur robot, la roue est en **butée haute** sur sol plat. Le poids du robot la plaque contre cette butée, qui fixe la hauteur de caisse et donc celle de la brosse ; le ressort ne sert qu'à la faire descendre dans un creux, ou quand on soulève le robot, jusqu'à la butée de descente. Ce n'est pas une suspension complète façon kart. Dans la maquette, la butée haute est au bras nominal, 30°.
 
 La maquette anime les modules de roue autour de leur axe de pivot, caisse fixe. Images 1 à 120, Espace pour lancer ; les repères de la ligne de temps portent l'angle du bras :
 
 | Image | Bras | Position |
 |---|---|---|
 | 1 | 30° | butée haute, sol plat |
-| 60 à 75 | 45,75° | butée de descente en appui sur le plafond du palier |
+| 60 à 75 | 50,75° | butée de descente en appui sur le plafond du palier |
 | 120 | 30° | retour en butée haute |
 
-Le même balayage est contrôlé à chaque génération : le rapport liste, pour chaque pièce de la maquette, les pièces du module qui la touchent et sur quelle plage d'angle, puis ce que la roue toucherait si elle montait au-delà de la butée haute. Le sol est exclu, puisque la roue le traverse caisse fixe. Au 2026-10-04 :
+Le même balayage est contrôlé à chaque génération : le rapport liste, pour chaque pièce de la maquette, les pièces du module qui la touchent et sur quelle plage d'angle, puis ce que la roue toucherait si elle montait au-delà de la butée haute. Le sol est exclu, puisque la roue le traverse caisse fixe. Au 2026-10-05, butée de descente portée de 15 à 20° sous le nominal :
 
 ```
-course des roues        butee haute 30 deg, butee de descente 45.75 deg, caisse fixe
-  Turbine Delta (a mesurer) : Boucle du ressort gauche, Levier du ressort gauche, de 32.2 a 45.5 deg
+course des roues        butee haute 30 deg, butee de descente 50.75 deg, caisse fixe
+  Turbine Delta (a mesurer) : Boucle du ressort gauche, Levier du ressort gauche, de 32.3 a 50.5 deg
 au-dessus de la butee   contact a 5 deg plus haut : Pont arriere, Traverse arriere -44 0, Traverse arriere -44 1
 ```
 

@@ -23,17 +23,20 @@ La maquette importe le STL du palier et lit ses cotes dans ce script : après un
 | Élément | Choix | Raison |
 |---|---|---|
 | Grille Technic | bloc de 8 x 9 tenons, faces sur les limites de cellule, trous au pas de 8 mm dans les trois directions, alignés sur les tenons du robot | un renfort Technic posé contre n'importe quelle face tombe sur la grille du robot |
-| Dessus en escalier | plateau de 5 tenons à 14,9 mm au-dessus de l'axe, puis trois marches de 8 mm vers l'avant ; 45 trous de goujon verticaux | on construit dessus et on y monte des renforts ; le plateau couvre la butée avec plus de 10 mm de matière |
-| Flancs | 16 trous de goujon horizontaux par face, sur le **pourtour** seulement, lamés pour la collerette, comme une poutre Technic | renforts structurels par la tranche, dont les goujons travaillent en cisaillement ; le pourtour suffit et économise une demi-heure d'impression (choix de Samuel du 2026-10-04) |
-| Pied | 3 x 9 tenons, 20 trous de goujon lamés au dessous, sur le **pourtour** | il pose sur une **couronne** de poutres Technic à plat, fixée sur la plaque : seul le pourtour du dessous a besoin de trous (idée de Samuel du 2026-10-04) |
-| Caisson | vide sur toute la largeur entre les flasques, devant l'axe, ouvert en dessous | le levier, le ressort, la butée et les fils y passent ; la position de la butée selon Y est encore une hypothèse, le caisson ne dépend pas d'elle |
-| Butée de descente | le plafond du caisson est la surface que balaie la butée en fin de course : elle y porte sur toute sa longueur | la butée fait partie du bloc, sous plus de 10 mm de matière, au lieu d'un tampon rapporté |
-| Dégagement | le volume balayé par chaque pièce du module, de 10° à 45° de bras, élargi de 1 mm, est retiré du bloc | aucun contact sur toute la course, contrôlé tous les degrés à chaque génération ; le balayage part de 10° par marge, tant que la butée haute n'est pas placée |
-| Flasque intérieure | alésage **borgne**, 2,15 mm de fond, au-delà du levier du ressort | l'axe ne peut pas migrer vers le centre du robot, et le levier passe entre le tube et la flasque |
-| Flasque extérieure | alésage **débouchant**, prolongé par un trou de goujon Technic lamé | l'axe s'enfile côté roue ; un **goujon 2780** enfoncé dans ce trou bouche la face et vient en butée contre l'axe, sans vis, et se retire à la main |
+| Dessus en escalier | plateau de 5 tenons à 14,9 mm au-dessus de l'axe, puis trois marches de 8 mm vers l'avant ; **70 tenons LEGO** de 4,8 mm, hauteur 1,7 | on construit dessus comme sur une brique : dessous des trous, dessus des tenons (remarque du 2026-10-06 : le dessus portait des trous) ; le plateau couvre la butée avec plus de 10 mm de matière |
+| Flancs | 11 trous de goujon horizontaux par face, sur le **pourtour** seulement, comme une poutre Technic, sans lamage : la poutre posée contre la face a le sien pour la collerette du goujon ; en goutte pointue à l'impression, avec 1 mm de matière au-dessus de la pointe | renforts structurels par la tranche, dont les goujons travaillent en cisaillement ; le pourtour suffit et économise une demi-heure d'impression (choix du 2026-10-04) |
+| Pied | 3 x 9 tenons, 20 trous de goujon au dessous, sur le **pourtour**, sans lamage, verticaux à l'impression avec leur propre jeu et un fond conique | il pose sur une **couronne** de poutres Technic à plat, fixée sur la plaque : seul le pourtour du dessous a besoin de trous (idée du 2026-10-04) |
+| Caisson | vide devant l'axe, ouvert en dessous, sur la **longueur du tube** seulement : ses deux faces latérales sont à 0,5 mm des bouts du tube | les faces guident le module le long de l'axe ; à l'essai du 2026-10-05, un caisson étendu jusqu'à la flasque intérieure laissait le tube glisser de 10 mm. La butée et les fils passent dans le caisson, le levier dans son propre dégagement |
+| Butée de descente | le plafond du caisson est la surface que balaie la butée en fin de course, à 20° sous le nominal : elle y porte sur toute sa longueur | la butée fait partie du bloc, sous plus de 10 mm de matière, au lieu d'un tampon rapporté ; 15° au départ, porté à 20° le 2026-10-05 pour que la roue descende davantage (23,4 mm) |
+| Passe-câble | fente de 7 x 14 mm au-dessus du bout de la butée, du caisson jusqu'au dessus du plateau, centrée sur la butée et arrêtée à la flasque extérieure | le câble du moteur sort par le bout de la butée ; la fente le mène vers le haut, loin de l'axe, au lieu de le laisser se prendre dans la rotation (demande du 2026-10-05) |
+| Dégagement | le volume balayé par chaque pièce du module, de 10° à 50° de bras, élargi de 1 mm, est retiré du bloc | aucun contact sur toute la course, contrôlé tous les degrés à chaque génération ; le balayage part de 10° par marge, tant que la butée haute n'est pas placée |
+| Flasque intérieure | alésage **borgne**, 2,15 mm de fond, au-delà du levier du ressort, qui n'a que le dégagement qu'il balaie | l'axe ne peut pas migrer vers le centre du robot, et le levier passe entre le bout du tube et la flasque sans laisser de poche autour de l'axe |
+| Flasque extérieure | alésage **débouchant**, prolongé par un trou de goujon Technic lamé ; alésage et bouchon en goutte pointée vers le haut, l'axe porte en vé | l'axe s'enfile côté roue ; un **goujon 2780** enfoncé dans ce trou bouche la face et vient en butée contre l'axe, sans vis, et se retire à la main |
 | Matière | PETG | le PLA flue sous charge permanente |
 
-Impression : **couché sur le flanc intérieur** plutôt que pied sur le plateau. L'alésage de l'axe et les trous des flancs sont alors verticaux et sortent ronds ; ce sont les trous du dessus et du pied qui sortent légèrement ovales et se reprennent au foret de 4,8 mm, les goujons devant tenir à frottement dur. Les supports partent du plateau, sous le plafond du caisson et dans les dégagements.
+Impression depuis le 2026-10-06 : **pied sur le plateau**, **supports arborescents, ponts soutenus**, seuil de 40° (`--support-material --support-material-threshold 40 --support-material-style organic --no-dont-support-bridges`). Les tenons sont verticaux et sortent sans support, le caisson s'ouvre vers le plateau. Soutenir les ponts est indispensable pour le toit du caisson (`dont_support_bridges` le laissait sans support, couvert à 12 %) ; la géométrie ne laisse donc aucun autre pont : gouttes pointues pour les trous horizontaux, l'alésage et le lamage du bouchon, fond conique pour les trous qui montent depuis le plateau. Avant chaque impression, contrôler dans le G-code qu'aucun support ne tombe dans un trou, dans l'alésage ou contre un tenon, et que les surplombs sont couverts (décrit dans CONSTRUCTION.md). Le paragraphe suivant décrit l'orientation précédente.
+
+Jusqu'au 2026-10-05 : **couché sur le flanc intérieur** plutôt que pied sur le plateau, **supports partout avec un seuil de 40°** (`--support-material --support-material-threshold 40`). Les supports « depuis le plateau seulement » ne montent pas dans le caisson, dont le fond est la flasque intérieure : son toit s'est effondré à l'essai du 2026-10-04. Le seuil de 40° soutient le toit plat du caisson sans remplir les trous, que le script dessine en **goutte tronquée** pointée vers le haut d'impression (paramètre `haut_impression`) quand ils sont horizontaux à l'impression. L'alésage de l'axe et les trous des flancs sont alors verticaux et sortent ronds ; ce sont les trous du dessus et du pied qui sortent légèrement ovales et se reprennent au foret de 4,8 mm, les goujons devant tenir à frottement dur. Les supports sont **serrés** (`--support-material-style snug`) : en grille, le support du plafond de la fente et du caisson, qui débouchent sur le dessus et sous le pied, sortait de la pièce et descendait jusqu'au plateau le long de ces faces, en remplissant l'entrée des trous qu'il longeait (contrôle du G-code du 2026-10-05). Avant chaque impression, rechercher dans le G-code les extrusions de support qui tombent dans un trou.
 
 Mesuré au trancheur le 2026-10-04 (PLA, profil `qqs-pla-prod`, couches de 0,28, 2 périmètres, 15 %, supports depuis le plateau ; durée réelle sur la QQ-S : estimation + 15 % environ) :
 
@@ -46,7 +49,11 @@ Mesuré au trancheur le 2026-10-04 (PLA, profil `qqs-pla-prod`, couches de 0,28,
 | **sur le flanc, avec les 128 trous** | **5 h 12** | **44 cm3** |
 | **sur le flanc, sans les trous de la grille** | **2 h 19** | **31 cm3** |
 | sur le flanc, flancs percés au pourtour, dessous partout | 4 h 41 | 43 cm3 |
-| **sur le flanc, flancs et dessous percés au pourtour (version actuelle)** | **4 h 33** | **42 cm3** |
+| sur le flanc, flancs et dessous percés au pourtour, supports depuis le plateau (toit du caisson effondré) | 4 h 33 | 42 cm3 |
+| sur le flanc, supports partout au seuil de 40°, trous en goutte, sans lamage | 4 h 55 | 48 cm3 |
+| idem, caisson limité à la longueur du tube | 5 h 00 | 48 cm3 |
+| idem, butée à 20° et fente du câble, supports en grille (support dans 11 trous) | 5 h 18 | 50 cm3 |
+| **idem, supports serrés (version actuelle, imprimée le 2026-10-05)** | **4 h 50** | **46 cm3** |
 
 **Ce qui coûte, ce sont les trous, pas l'intérieur.** Chaque trou de goujon ajoute ses périmètres à chaque couche : les 128 trous de la grille prennent à eux seuls environ 3 h. L'intérieur, lui, est déjà presque vide : le caisson évide tout le milieu, et les parois restantes font un à deux rangs Technic. Évider en coque de 8 mm ne laisserait de vide qu'au cœur du pied, entre les rangées avant et arrière : environ 4 cm3 sur 89, d'après le calcul de la géométrie ; et le remplissage de 15 % ne coûte qu'une demi-heure en tout. Les leviers sont donc l'orientation et le nombre de trous : ne percer que les faces qui recevront des renforts.
 
@@ -57,13 +64,16 @@ bloc                     8 x 9 tenons, X -6 a 58, Y -38 a 34, de -33.1 a 14.9 mm
 marches                  14.9, 14.9, 14.9, 14.9, 14.9, 6.9, -1.1, -9.1
 ecart entre flasques     43.7 mm, axe decale de 4.85 mm vers le carter
 portee de l'axe          8.65 mm par flasque, fond borgne 2.15 mm
-trous de goujon          dessus 45, flancs 16 + 16, pied 20
-contacts sur la course   aucun (de 10 a 45 deg)
-butee de descente        porte a 45.75 deg, roue descendue de 18.2 mm a 45 deg
+trous de goujon          dessus 0, flancs 11 + 11, pied 20 ; diametre 4.95 en goutte, 5.15 vertical a l'impression
+tenons du dessus         70, diametre 4.80, hauteur 1.7 mm
+contacts sur la course   aucun (de 10 a 50 deg)
+butee de descente        porte a 50.75 deg, roue descendue de 23.4 mm a 50 deg
+guidage du tube          interieur 0.50 a 0.50 mm, exterieur 0.50 a 0.50 mm
+passe-cable              fente X 26 a 34, Y 3.0 a 17.0 mm, du caisson au dessus du plateau
 montage LEGO             couronne de poutres Technic sous le pied (3 + 3 + 7 + 7 trous), 20 goujons 2780 de positionnement
-volume                   91.8 cm3, soit 117 g de PETG plein
+volume                   105.9 cm3, soit 135 g de PETG plein
 effort par palier        74 N (3 g sur une demi-masse)
-pression sur l'alesage   1.1 MPa, PETG admissible ~10 MPa en statique
+pression sur l'alesage   1.5 MPa, PETG admissible ~10 MPa en statique
 ```
 
 Les trous ne sont pas placés à la main : le script essaie chaque nœud de la grille sur le dessus, les flancs et le pied, et ne garde que ceux qui logent entièrement dans la matière avec 1 mm de paroi, sans croiser l'alésage, le caisson ou un autre trou. Sur les flancs et sous le pied, seul le pourtour est ensuite gardé (paramètre `peripherie`) ; le dessus garde tous ses trous, puisqu'on construit dessus. Une modification du module ou des marches redistribue les trous d'elle-même.
@@ -77,7 +87,7 @@ Deux voies, que les trous des flancs et du dessus ouvrent toutes les deux :
 - des **renforts Technic goupillés sur les flancs**, vers l'épine et le pont : l'effort passe alors par des goujons en cisaillement, le cas pour lequel le Technic est fait ;
 - une **structure qui repose sur le plateau** : ce qu'elle porte appuie sur le palier, qui travaille alors en compression.
 
-**Choix de Samuel du 2026-10-04 : la première voie**, des renforts goupillés en cisaillement. La traverse imprimée entre les deux paliers reste utile : elle reprend l'écartement.
+**J'ai choisi la première voie le 2026-10-04** : des renforts goupillés en cisaillement. La traverse imprimée entre les deux paliers reste utile : elle reprend l'écartement.
 
 Point dur avant de dessiner les renforts : les trous des flancs du palier (Z = 52,4 + 8k dans la maquette, calés sur le dessous du pied posé sur des poutres à plat) sont décalés de 2,4 mm par rapport aux trous des poutres du pont (Z = 34 + 8k). Le flanc extérieur du palier est au ras du bord du pont (Y = 144) : une poutre Technic verticale posée contre les deux faces relierait le palier à la poutre de bord du pont par des goujons en cisaillement, à condition d'aligner les deux grilles. Cela revient à poser le pied directement sur les plaques du pont, sans poutres à plat, et à décaler la grille verticale du palier.
 
@@ -98,7 +108,7 @@ Point dur avant de dessiner les renforts : les trous des flancs du palier (Z = 5
 | Axe -> carter, en arrière de l'axe, côté carter | **12 mm** (10 mm depuis la surface de l'axe) : le bloc, qui ne dépasse pas 6 mm derrière l'axe, garde 6 mm de jeu au nominal |
 | Face du bossage côté carter -> bord de la bande côté roue | **9 mm** : la bande occupe 24 à 37,7 mm depuis la face côté roue, le carter finit à 59,7 mm |
 
-Le triangle pivot, trou du ressort, axe de roue donne l'angle du levier : **82 degrés** avec la ligne pivot -> roue. Samuel l'a confirmé sur la pièce : le levier **descend vers l'avant**. Avec le bras à 30 degrés sous l'horizontale, il fait 68 degrés sous l'horizontale, et le trou du ressort est **41 mm sous l'axe et 16 mm devant**, soit à environ 41 mm du sol. L'axe de pivot, lui, est à 37,5 + 88 x sin 30 = **81,5 mm du sol**.
+Le triangle pivot, trou du ressort, axe de roue donne l'angle du levier : **82 degrés** avec la ligne pivot -> roue. Je l'ai confirmé sur la pièce : le levier **descend vers l'avant**. Avec le bras à 30 degrés sous l'horizontale, il fait 68 degrés sous l'horizontale, et le trou du ressort est **41 mm sous l'axe et 16 mm devant**, soit à environ 41 mm du sol. L'axe de pivot, lui, est à 37,5 + 88 x sin 30 = **81,5 mm du sol**.
 
 La roue et le moteur sont du même côté du bossage : c'est la face extérieure, celle par où l'axe s'enfile. Le codeur du moteur dépasse d'environ 3 mm au-delà de la face du bossage, à 20-30 mm en arrière de l'axe : le bloc ne doit pas s'étendre dans cette zone. C'est le cas, puisqu'il ne va pas plus loin que 6 mm derrière l'axe.
 
@@ -121,7 +131,7 @@ Pour plaquer la roue, le ressort tire le levier **vers l'avant** : son point fix
 
 ## Montage sur le LEGO
 
-Le pied offre **20 trous de goujon au pas de 8 mm** sur le pourtour de son dessous (3 x 9 tenons), lamés pour la collerette. Il repose sur une **couronne de poutres Technic posées à plat**, trous verticaux : deux liftarms 1 x 3 (référence 32523) en travers, aux deux bouts, et deux liftarms 1 x 7 (référence 32524) en long, sans recouvrement. La couronne se fixe sur la plaque, le pied s'y cale par des **goujons à friction 2780**. Les trous tombent sur la grille des tenons du pont : X = 116 à 132 mm et Y = 76 à 140 mm au pas de 8 dans la maquette.
+Le pied offre **20 trous de goujon au pas de 8 mm** sur le pourtour de son dessous (3 x 9 tenons), sans lamage : celui des poutres de la couronne reçoit la collerette. Il repose sur une **couronne de poutres Technic posées à plat**, trous verticaux : deux liftarms 1 x 3 (référence 32523) en travers, aux deux bouts, et deux liftarms 1 x 7 (référence 32524) en long, sans recouvrement. La couronne se fixe sur la plaque, le pied s'y cale par des **goujons à friction 2780**. Les trous tombent sur la grille des tenons du pont : X = 116 à 132 mm et Y = 76 à 140 mm au pas de 8 dans la maquette.
 
 Les goujons du pied positionnent la pièce ; ils ne doivent pas tenir l'effort de la roue, qui les met à l'arrachement (voir plus haut). Dans la maquette, une **traverse imprimée** relie en plus les deux paliers, entre leurs faces intérieures.
 

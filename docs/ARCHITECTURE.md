@@ -465,7 +465,7 @@ les cellules, fusible et précharge, coupure de puissance accessible à la
 main, boîtier qui contient un incident, et aucune charge sans surveillance
 avant que la station n'ait fait ses preuves.
 
-**Forme libre.** Le pack est assemblé maison : il n'a pas à prendre la forme d'un bloc compact. Les groupes de cellules peuvent être répartis dans le robot, là où leur masse sert (bas, au-dessus de la ligne des roues) et là où il reste de la place, reliés entre eux par la bande nickel et le câblage de puissance. Précision de Samuel du 2026-10-04 ; les règles de sécurité ci-dessus valent pour chaque groupe.
+**Forme libre.** Le pack est assemblé maison : il n'a pas à prendre la forme d'un bloc compact. Les groupes de cellules peuvent être répartis dans le robot, là où leur masse sert (bas, au-dessus de la ligne des roues) et là où il reste de la place, reliés entre eux par la bande nickel et le câblage de puissance. Précision du 2026-10-04 ; les règles de sécurité ci-dessus valent pour chaque groupe.
 
 ## La mécanique, qui décide du « plus jamais en PLS »
 

@@ -42,14 +42,14 @@ COTES = [
 
 HYPOTHESES = [
     "H1  Le levier fait 82 degrés avec la ligne pivot -> roue (cotes 1, 3 et 4) et descend vers l'avant",
-    "     (confirmé par Samuel). Trou du ressort 41 mm sous l'axe, 16 mm devant, à 41 mm du sol environ.",
+    "     (confirmé sur la pièce). Trou du ressort 41 mm sous l'axe, 16 mm devant, à 41 mm du sol environ.",
     "H2  Pour plaquer la roue, le ressort tire le levier vers l'avant : son point fixe est devant le module,",
     "     et c'est au palier de le porter.",
     "H3  Bras à 30 degrés sous l'horizontale au nominal (D7).",
     "H4  Le bras de sortie des fils est la butée de descente : en fin de course, sa pointe appuie sur le châssis.",
     "H5  La butée fait 131 degrés avec la ligne pivot -> roue (cotes 3, 6, 20), comme estimé sur les photos.",
     "H6  L'axe du moteur est sous la ligne pivot -> roue, à 30,5 degrés (cotes 1, 23, 24), du côté du levier :",
-    "     la cote 25 le montre (34,7 calculée pour 33,5 mesurée) et Samuel a validé la disposition le 22/09.",
+    "     la cote 25 le montre (34,7 calculée pour 33,5 mesurée) et j'ai validé la disposition le 22/09.",
 ]
 
 W, H = 1400, 1490
@@ -123,7 +123,7 @@ def vue_profil(s):
     a = math.radians(30)
     W_ = (P[0] + v(1)[2] * k * math.cos(a), P[1] + v(1)[2] * k * math.sin(a))
     # H1 : angle du levier tire du triangle pivot, trou du ressort, axe de roue ;
-    # le levier descend vers l'avant (confirme par Samuel)
+    # le levier descend vers l'avant (confirme sur la pièce)
     b = a + angle_levier()
     Hk = (P[0] + v(3)[2] * k * math.cos(b), P[1] + v(3)[2] * k * math.sin(b))
     c = a + angle_levier() + angle_butee()

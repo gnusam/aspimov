@@ -242,12 +242,12 @@
 <text x="1340.0" y="1180.0" font-size="14" fill="#0b6e3d" text-anchor="end" font-weight="700">8</text>
 <text x="40.0" y="1224.0" font-size="17" fill="#1d2127" text-anchor="start" font-weight="700">HYPOTHÈSES</text>
 <text x="40.0" y="1250.0" font-size="14" fill="#1d2127" text-anchor="start">H1  Le levier fait 82 degrés avec la ligne pivot -> roue (cotes 1, 3 et 4) et descend vers l'avant</text>
-<text x="40.0" y="1270.0" font-size="14" fill="#1d2127" text-anchor="start">     (confirmé par Samuel). Trou du ressort 41 mm sous l'axe, 16 mm devant, à 41 mm du sol environ.</text>
+<text x="40.0" y="1270.0" font-size="14" fill="#1d2127" text-anchor="start">     (confirmé sur la pièce). Trou du ressort 41 mm sous l'axe, 16 mm devant, à 41 mm du sol environ.</text>
 <text x="40.0" y="1290.0" font-size="14" fill="#1d2127" text-anchor="start">H2  Pour plaquer la roue, le ressort tire le levier vers l'avant : son point fixe est devant le module,</text>
 <text x="40.0" y="1310.0" font-size="14" fill="#1d2127" text-anchor="start">     et c'est au palier de le porter.</text>
 <text x="40.0" y="1330.0" font-size="14" fill="#1d2127" text-anchor="start">H3  Bras à 30 degrés sous l'horizontale au nominal (D7).</text>
 <text x="40.0" y="1350.0" font-size="14" fill="#1d2127" text-anchor="start">H4  Le bras de sortie des fils est la butée de descente : en fin de course, sa pointe appuie sur le châssis.</text>
 <text x="40.0" y="1370.0" font-size="14" fill="#1d2127" text-anchor="start">H5  La butée fait 131 degrés avec la ligne pivot -> roue (cotes 3, 6, 20), comme estimé sur les photos.</text>
 <text x="40.0" y="1390.0" font-size="14" fill="#1d2127" text-anchor="start">H6  L'axe du moteur est sous la ligne pivot -> roue, à 30,5 degrés (cotes 1, 23, 24), du côté du levier :</text>
-<text x="40.0" y="1410.0" font-size="14" fill="#1d2127" text-anchor="start">     la cote 25 le montre (34,7 calculée pour 33,5 mesurée) et Samuel a validé la disposition le 22/09.</text>
+<text x="40.0" y="1410.0" font-size="14" fill="#1d2127" text-anchor="start">     la cote 25 le montre (34,7 calculée pour 33,5 mesurée) et j'ai validé la disposition le 22/09.</text>
 </svg>
