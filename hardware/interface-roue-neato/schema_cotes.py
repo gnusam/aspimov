@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: CERN-OHL-S-2.0
 """Schema des cotes du module de roue Neato, avec les hypotheses en cours.
 
     python3 hardware/interface-roue-neato/schema_cotes.py

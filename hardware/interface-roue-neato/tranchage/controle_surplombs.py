@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: CERN-OHL-S-2.0
 """Couverture des surplombs par les supports, dans le G-code du palier.
 
     blender -b -P controle_surplombs.py -- <flanc|pied> fichier.gcode...

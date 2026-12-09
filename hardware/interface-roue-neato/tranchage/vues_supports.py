@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: CERN-OHL-S-2.0
 """Vues des supports d'un G-code du palier, pied sur le plateau. Repere palier : x = X + 26, y = Y - 2, z = Z - 33.1."""
 import re, sys
 import matplotlib

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Identification des capteurs ToF ST VL53 — lecture seule, aucune écriture.
 // Répond à la question que les annonces laissent en suspens : la carte sérigraphiée
 // « VL53L0/1XV2 » porte-t-elle un VL53L0X ou un VL53L1X ?

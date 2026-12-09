@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: CERN-OHL-S-2.0
 """Palier imprime entre un module de roue Neato et l'ossature LEGO.
 
 Le script est la source ; les STL, le .blend et le rendu s'en deduisent.

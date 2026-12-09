@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: CERN-OHL-S-2.0
 """Controle des supports d'un G-code du palier : rien dans les trous, rien contre les tenons.
 
     blender --background --python controle_trous_tenons.py -- <pied|flanc> fichier.gcode...

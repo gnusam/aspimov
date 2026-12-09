@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: CERN-OHL-S-2.0
 """Maquette LEGO v0 de la plateforme aspimov, generee dans Blender.
 
 Le script est la source ; le fichier .blend et les rendus s'en deduisent.

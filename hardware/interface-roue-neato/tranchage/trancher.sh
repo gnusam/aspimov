@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: CERN-OHL-S-2.0
 # Tranche le palier ou l'eprouvette pour la FLSun QQ-S, puis controle et dessine les supports.
 #
 #   ./trancher.sh palier       -> gcodes/palier_gauche_pla_pied.gcode

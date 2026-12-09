@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: CERN-OHL-S-2.0
 """Cotes relevees du module de roue Neato et volumes approches.
 
 Source unique pour les deux scripts Blender du depot :

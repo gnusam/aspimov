@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: CERN-OHL-S-2.0
 """Eprouvette de calibrage des jeux LEGO, imprimee comme le palier (pied sur le plateau).
 
     blender --background --python hardware/interface-roue-neato/eprouvette.py

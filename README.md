@@ -4,6 +4,10 @@ Une plateforme robotique d'intérieur, libre, qui ne se plante pas.
 
 Le nom dit les deux moitiés du projet : un aspirateur, et les robots d'Asimov. La seconde référence n'est pas qu'un clin d'œil. Ce robot est construit autour d'une couche de réflexes qu'il applique lui-même, en local, et qui tient même quand le cerveau n'est pas joignable.
 
+## En bref
+
+aspimov est un robot d'intérieur autonome, conçu pour rester sûr sans réseau. La caméra repère les obstacles, le lidar sert à se localiser, et les réflexes de sécurité tournent sur une carte à bord, sans wifi. Le projet est au stade de la conception et du prototypage mécanique : le robot n'existe pas encore, et la conception électronique arrive. Ce qui est publié : l'architecture en 13 blocs, les décisions avec leurs motifs, la maquette LEGO et le palier de roue, tous deux générés par script.
+
 ## Pourquoi
 
 Un robot aspirateur du commerce se cogne parce que son pare-chocs **est** son capteur d'obstacle. Tout en découle : la lenteur, les trajectoires en tâtonnement, l'échouage quotidien sur une chaussette, un étendoir à linge ou la lèvre d'un paillasson.
@@ -51,6 +55,24 @@ Le calcul lourd vit sur un PC, par wifi. Ce qui reste à bord n'est donc pas *un
 > Aucune décision dont le retard tue n'a le droit de traverser le wifi. Le PC dit où aller, jamais quand freiner.
 
 ## Architecture
+
+```mermaid
+flowchart LR
+  subgraph bord["À bord, sans wifi"]
+    M["ESP32 mouvement : moteurs, encodeurs, IMU, ToF, BMS, lidar, arrêt d'urgence, enveloppe de sécurité"]
+    V["ESP32-P4 + C6 : caméra, H.264, wifi"]
+  end
+  PC["PC : ROS 2, SLAM, traversabilité, planification, apprentissage, FPV"]
+  M <-->|"liaison série"| V
+  V <-->|"UDP binaire (commandes)"| PC
+  V -->|"RTP / H.264 (vidéo)"| PC
+  classDef sur fill:#e8f1f8,stroke:#1f4e79,color:#111
+  classDef pc fill:#f3f3f3,stroke:#666,color:#111
+  class M,V sur
+  class PC pc
+```
+
+Le détail des 13 blocs est dans [BLOCS.md](docs/BLOCS.md).
 
 | Élément | Rôle |
 |---|---|
